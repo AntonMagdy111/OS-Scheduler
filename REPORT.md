@@ -58,7 +58,7 @@ All 5 official PDF examples reproduce character-for-character on both the offlin
 | `hpf_many_and_long_resources` | HPF (3, cs=1) | 81% | 3.05 | 9 | 1.30 |
 | `hpf_plain_on_aging_input` | HPF (3, cs=1) | 90% | 3.11 | 13 | 2.63 |
 | `hpf_aging_example` *(PDF Bonus)* | HPF-Aging (4, cs=1) | 88% | 3.20 | 15 | 2.69 |
-| `hpf_aging_switch_tie` | HPF-Aging (4, cs=1) | 88% | 6.01 | 22 | 3.68 |
+| `hpf_aging_switch_tie` | HPF-Aging (4, cs=1) | 88% | 5.91 | 21 | 3.69 |
 
 ### Bonus Evaluation: Plain HPF (Algorithm 3) vs. HPF with Priority Demotion (Algorithm 4)
 
@@ -68,36 +68,29 @@ Measured results running identical workloads on Algorithm 3 vs. Algorithm 4:
 |---|---|---:|---:|---:|---:|---:|---:|
 | **PDF Aging Example** (3 procs) | Algo 3 (Plain HPF) | 90% | 3.11 | 13 | 2.63 | 1 | 12.0 s |
 | | Algo 4 (Aging) | 88% | 3.20 | 15 | 2.69 | 2 | 7.3 s |
-| **Multi-Waiter Inheritance** (5 procs) | Algo 3 (Plain HPF) | 73% | 5.35 | 23 | 1.40 | 6 | 9.8 s |
-| | Algo 4 (Aging) | 69% | 5.60 | 24 | 1.59 | 8 | 9.6 s |
+| **Multi-Waiter Inheritance** (5 procs) | Algo 3 (Plain HPF) | 76% | 4.90 | 20 | 1.23 | 4 | 9.0 s |
+| | Algo 4 (Aging) | 76% | 4.90 | 20 | 1.23 | 4 | 9.0 s |
 | **Many Holders** (9 procs, 4 res) | Algo 3 (Plain HPF) | 85% | 4.91 | 32 | 1.96 | 3 | 27.7 s |
-| | Algo 4 (Aging) | 79% | 5.38 | 36 | 2.27 | 9 | 23.9 s |
+| | Algo 4 (Aging) | 79% | 5.28 | 35 | 2.23 | 9 | 23.6 s |
 | **Long Jobs Stress** (30 procs, up to 60s) | Algo 3 (Plain HPF) | 96% | 26.02 | 472 | 39.19 | 5 | 433.5 s |
-| | Algo 4 (Aging) | 68% | 39.99 | 942 | 30.27 | 468 | 253.2 s |
-| **Dense Contention** (80 procs, 5 res) | Algo 3 (Plain HPF) | 83% | 78.41 | 232 | 112.03 | 7 | 230.3 s |
-| | Algo 4 (Aging) | 55% | 89.80 | 350 | 71.54 | 237 | 184.9 s |
+| | Algo 4 (Aging) | 52% | 75.86 | 1202 | 128.96 | 952 | 210.5 s |
+| **Dense Contention** (80 procs, 5 res) | Algo 3 (Plain HPF) | 67% | 6.63 | 19 | 11.50 | 17 | 16.2 s |
+| | Algo 4 (Aging) | 57% | 13.36 | 44 | 26.67 | 123 | 9.6 s |
 
 **Conclusions from Measured Results:**
-- **Eliminates Starvation & Cuts First-Response Delay**: Under heavy load (`Long Jobs Stress`), aging cuts average time-to-first-start by **42%** (`433.5 s → 253.2 s`, max wait-to-start `955 s → 587 s`) and improves turnaround fairness significantly (`Std WTA` drops from `39.19 → 30.27` on 30 long jobs and `112.03 → 71.54` on 80 dense jobs — a **36%** reduction in WTA spread).
-- **Cost of Demotion (Preemption & Context-Switch Overhead)**: Because demotion resets a promoted process back to its low original priority immediately upon dispatch, other aged Ready processes quickly preempt it after 1 second. On the 30-job and 80-job stress suites, `stopped` events jump from `5 → 468` and `7 → 237`. With a 1-second context-switch penalty per preemption, CPU utilization drops (`96% → 68%`, `83% → 55%`) and average completion wait / Avg WTA rise (`472 → 942` and `232 → 350`). Thus, aging with immediate demotion guarantees progress for starving processes at the cost of throughput under dense long-running workloads.
+- **Eliminates Starvation & Cuts First-Response Delay**: Under heavy load, aging cuts average time-to-first-start by **51%** on 30 long jobs (`433.5 s → 210.5 s`, max wait-to-start `955 s → 418 s`) and cuts max wait-to-start by **66%** on 80 dense jobs (`143 s → 48 s`, avg `16.2 s → 9.6 s`), preventing low-priority processes from starving behind continuous higher-priority arrivals.
+- **Cost of Demotion (Preemption & Context-Switch Overhead)**: Because demotion resets a promoted process back to its low original priority immediately upon dispatch, other aged Ready processes quickly preempt it. On the 30-job and 80-job stress suites, `stopped` events jump from `5 → 952` and `17 → 123`. With a 1-second context-switch penalty per preemption, CPU utilization drops (`96% → 52%`, `67% → 57%`) and completion waiting time / `Avg WTA` / `Std WTA` increase (`472 → 1202` and `19 → 44`). Thus, aging with immediate demotion bounds starvation and response latency at the expense of extra context-switch overhead under dense long-running workloads.
 
 ---
 
 ## 3. Assumptions
 
-### A. Specification Assumptions (From Project Document)
-- The simulation clock starts at time `1` (earliest possible process arrival is `1`), and all time quantities are integers (`1` sec granularity).
-- Context-switch overhead is fixed at `1` second for SJF, HPF, and HPF-Aging, and user-provided (default `1` sec) for Round Robin. An idle CPU dispatches with `0` overhead.
-- Processes arriving at the same second are ordered by ascending `id`.
-- Priority values are in `[0, 10]` (`0` highest, `10` lowest); equal-priority processes do not preempt the running process and tie-break by smaller `id`.
-- Resource entries obey `1 <= capture < release <= runtime`, intervals for the same process do not overlap, and a process holds at most one resource at a time (preventing circular-wait deadlocks).
-- `CPU utilization` and `Avg Waiting` are floored to integers; `WTA`, `Avg WTA`, and population `Std WTA` are rounded to 2 decimal places.
-
-### B. Implementation Assumptions
-1. **Higher-Priority Arrival or Aging at the Exact Second a Context Switch Ends (HPF / HPF-Aging)**: The specification does not explicitly specify whether a process arriving or aging at the exact second `t = switchEnd` should preempt the newly dispatched target at `t` with `0` seconds of execution. By default, our scheduler chooses the switch target when the switch begins, dispatches it at `switchEnd`, and lets it execute for at least `1` second before preemption (avoiding `started` and `stopped` log lines at the identical timestamp `t`). Because the PDF requires TA permission for extra assumptions, `sched_core.c` also supports compile-time flags `-DPREEMPT_AT_DISPATCH=1` (immediate 0-second preemption) and `-DCHOOSE_AT_SWITCH_END=1` (defer target choice to `switchEnd`) so the behavior can be switched in one flag if preferred.
-2. **Cooperative `1 ms` Loop Sleep in `process.c`**: Because the scheduler tracks each process's CPU execution time via shared memory and `SIGSTOP`/`SIGCONT`, `process.c` sleeps `1 ms` (`usleep(1000)`) per loop iteration so it does not starve `clk.out` or `scheduler.out` on a single-core VM or WSL environment.
-3. **Round Robin Context-Switch Time of `0`**: Accepted as a valid non-negative integer input (`0` overhead between quanta).
-4. **Defensive Input & Worker Error Handling**: Malformed lines or invalid/overlapping resource entries are ignored with a warning to `stderr`; worker crash or `fork()` failure aborts cleanly with non-zero exit status and full IPC cleanup rather than hanging or producing partial results.
+Only the rules from the project specification and official TA clarifications are used (no extra unapproved scheduling assumptions):
+- **Clock & Granularity**: The simulation clock starts at time `1` (earliest arrival is `1`), and all time values are integers (`1` sec granularity).
+- **Context-Switch Overhead**: Fixed at `1` second for SJF, HPF, and HPF-Aging, and user-provided (default `1` sec, `>= 0`) for Round Robin. An idle CPU dispatches immediately with `0` overhead.
+- **Tie-Breaking & Priorities**: Simultaneous arrivals are ordered by ascending `id`. Priority values are in `[0, 10]` (`0` highest, `10` lowest); equal-priority processes do not preempt the running process and tie-break by smaller `id`.
+- **Arrivals / Aging During a Context Switch (TA Clarification)**: An arrival at the second a switch begins is included in selection. In **SJF**, arrivals during or at the end of a switch simply join the Ready heap. In **RR**, arrivals during or at the end of a switch join the FIFO queue behind the already-queued preempted process. In **HPF and Bonus HPF-Aging**, when a switch ends at second `t`, the target process is dispatched (`started`/`resumed`) at `t`; if a Ready process has strictly higher priority (using effective priority for Bonus), preemption triggers immediately at `t` (logging `stopped` at `t` with `remain` unchanged) and a new context switch `t → t+1` begins.
+- **Resources & Metrics**: Resource entries satisfy `1 <= capture < release <= runtime`, intervals per process do not overlap, and a process holds at most one resource at a time. `CPU utilization` and `Avg Waiting` are floored to integers; `WTA`, `Avg WTA`, and population `Std WTA` are rounded to 2 decimal places.
 
 ---
 

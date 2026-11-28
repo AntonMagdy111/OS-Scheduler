@@ -19,17 +19,18 @@
 #define AGING_STEP 5   /* one more bonus level every AGING_STEP seconds   */
 
 /*
- * Compile-time switches for the TA edge case where a higher-priority process
- * arrives or ages in the exact second a context switch ends:
- *   - Default (both 0): target is chosen when the switch begins, dispatched
- *     when the switch ends, and runs at least 1 second before preemption.
- *   - -DPREEMPT_AT_DISPATCH=1: target is dispatched at switchEnd and may be
- *     immediately preempted at the same second (logged started + stopped).
- *   - -DCHOOSE_AT_SWITCH_END=1: target is popped from Ready at switchEnd
- *     (after arrivals and aging at switchEnd).
+ * Official TA rule for arrivals / aging at the exact second a context switch
+ * ends (HPF & HPF-Aging):
+ *   - Default (PREEMPT_AT_DISPATCH = 1): target chosen when the switch began
+ *     is dispatched (logged started/resumed) at switchEnd and, if a strictly
+ *     higher-priority process is Ready at switchEnd, immediately preempted
+ *     (logged stopped at the same second with remaining time unchanged),
+ *     beginning a new context switch for the preempting process.
+ *   - -DPREEMPT_AT_DISPATCH=0: target runs at least 1 second before preemption.
+ *   - -DCHOOSE_AT_SWITCH_END=1: target is popped from Ready at switchEnd.
  */
 #ifndef PREEMPT_AT_DISPATCH
-#define PREEMPT_AT_DISPATCH 0
+#define PREEMPT_AT_DISPATCH 1
 #endif
 #ifndef CHOOSE_AT_SWITCH_END
 #define CHOOSE_AT_SWITCH_END 0
