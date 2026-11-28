@@ -43,7 +43,7 @@ At every integer clock second `now`, `scheduler_tick()` (`sched_core.c`) execute
 4. **Bonus — HPF with Priority Demotion / Aging (Algorithm 4)**: Extends Algorithm 3 with consecutive Ready waiting counter $w = \text{now} - \text{readySince}$ (includes context-switch time; Blocked processes do not age). For $w < 20$, $\text{bonus} = 0$; for $w \ge 20$, $\text{bonus} = \lfloor(w - 20)/5\rfloor + 1$ and $\text{effective priority} = \max(0, \text{originalPriority} - \text{bonus})$. A Ready holder uses $\min(\text{effective priority}, \text{inheritedPriority})$. Upon dispatch (`started` or `resumed`), $w$ resets to `0` and the process is demoted back to `originalPriority`.
 
 ### Verified Test Results (54 / 54 Passing)
-All 5 official PDF examples reproduce character-for-character on both the offline driver (`sim.out`) and the live Linux IPC system (`process_generator.out` + `clk.out` + `scheduler.out` + `process.out`), along with 49 additional edge-case, TA switch-boundary, and stress tests in `tests/`:
+All 5 official PDF examples reproduce character-for-character on both the offline driver (`sim.out`) and the live Linux IPC system (`process_generator.out` + `clk.out` + `scheduler.out` + `process.out`), along with 49 additional edge-case, context-switch boundary, and stress tests in `tests/`:
 
 | Test Case | Algorithm | CPU Utilization | Avg WTA | Avg Waiting | Std WTA |
 |---|---|---:|---:|---:|---:|
@@ -85,11 +85,10 @@ Measured results running identical workloads on Algorithm 3 vs. Algorithm 4:
 
 ## 3. Assumptions
 
-Only the rules from the project specification and official TA clarifications are used (no extra unapproved scheduling assumptions):
 - **Clock & Granularity**: The simulation clock starts at time `1` (earliest arrival is `1`), and all time values are integers (`1` sec granularity).
 - **Context-Switch Overhead**: Fixed at `1` second for SJF, HPF, and HPF-Aging, and user-provided (default `1` sec, `>= 0`) for Round Robin. An idle CPU dispatches immediately with `0` overhead.
 - **Tie-Breaking & Priorities**: Simultaneous arrivals are ordered by ascending `id`. Priority values are in `[0, 10]` (`0` highest, `10` lowest); equal-priority processes do not preempt the running process and tie-break by smaller `id`.
-- **Arrivals / Aging During a Context Switch (TA Clarification)**: An arrival at the second a switch begins is included in selection. In **SJF**, arrivals during or at the end of a switch simply join the Ready heap. In **RR**, arrivals during or at the end of a switch join the FIFO queue behind the already-queued preempted process. In **HPF and Bonus HPF-Aging**, when a switch ends at second `t`, the target process is dispatched (`started`/`resumed`) at `t`; if a Ready process has strictly higher priority (using effective priority for Bonus), preemption triggers immediately at `t` (logging `stopped` at `t` with `remain` unchanged) and a new context switch `t → t+1` begins.
+- **Arrivals / Aging During a Context Switch**: An arrival at the second a switch begins is included in selection. In **SJF**, arrivals during or at the end of a switch simply join the Ready heap. In **RR**, arrivals during or at the end of a switch join the FIFO queue behind the already-queued preempted process. In **HPF and Bonus HPF-Aging**, when a switch ends at second `t`, the target process is dispatched (`started`/`resumed`) at `t`; if a Ready process has strictly higher priority (using effective priority for Bonus), preemption triggers immediately at `t` (logging `stopped` at `t` with `remain` unchanged) and a new context switch `t → t+1` begins.
 - **Resources & Metrics**: Resource entries satisfy `1 <= capture < release <= runtime`, intervals per process do not overlap, and a process holds at most one resource at a time. `CPU utilization` and `Avg Waiting` are floored to integers; `WTA`, `Avg WTA`, and population `Std WTA` are rounded to 2 decimal places.
 
 ---
