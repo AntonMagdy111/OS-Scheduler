@@ -42,8 +42,8 @@ At every integer clock second `now`, `scheduler_tick()` (`sched_core.c`) execute
 3. **Preemptive HPF with Priority Inheritance (Algorithm 3)**: Priorities range from `0` (highest) to `10` (lowest); strictly higher priority preempts, equal priorities do not preempt and tie-break by smaller `id`. Blocking on a held resource grants the holder `min(originalPriority, bestWaiterPriority)`. On release, inheritance is dropped and the resource transfers to the highest-priority waiter (smaller `id` on ties). Context switch is fixed at `1` sec.
 4. **Bonus — HPF with Priority Demotion / Aging (Algorithm 4)**: Extends Algorithm 3 with consecutive Ready waiting counter $w = \text{now} - \text{readySince}$ (includes context-switch time; Blocked processes do not age). For $w < 20$, $\text{bonus} = 0$; for $w \ge 20$, $\text{bonus} = \lfloor(w - 20)/5\rfloor + 1$ and $\text{effective priority} = \max(0, \text{originalPriority} - \text{bonus})$. A Ready holder uses $\min(\text{effective priority}, \text{inheritedPriority})$. Upon dispatch (`started` or `resumed`), $w$ resets to `0` and the process is demoted back to `originalPriority`.
 
-### Verified Test Results (46 / 46 Passing)
-All 5 official PDF examples reproduce character-for-character on both the offline driver (`sim.out`) and the live Linux IPC system (`process_generator.out` + `clk.out` + `scheduler.out` + `process.out`), along with 41 additional edge-case and stress tests in `tests/`:
+### Verified Test Results (50 / 50 Passing)
+All 5 official PDF examples reproduce character-for-character on both the offline driver (`sim.out`) and the live Linux IPC system (`process_generator.out` + `clk.out` + `scheduler.out` + `process.out`), along with 45 additional edge-case, TA switch-end, and stress tests in `tests/`:
 
 | Test Case | Algorithm | CPU Utilization | Avg WTA | Avg Waiting | Std WTA |
 |---|---|---:|---:|---:|---:|
@@ -113,6 +113,6 @@ Only the rules from the project specification and official TA clarifications are
 | Preemptive HPF with Priority Inheritance & Bonus HPF-Aging (`sched_core.c`) | Kirolos Ashraf | 9.0 h |
 | Linux System V IPC, clock sync & worker lifecycle (`process_generator.c`, `scheduler.c`, `process.c`) | Anton Magdy, Ahmed Wael | 10.0 h |
 | Data structures & dynamic input parsing (`data_structures.c`, `resource.c`, `input.c`) | Ahmed Wael | 7.0 h |
-| Test suite creation (46 cases), stress testing & Bonus A3 vs. A4 evaluation | Anton Magdy, Kirolos Ashraf | 6.0 h |
+| Test suite creation (50 cases), stress testing & Bonus A3 vs. A4 evaluation | Anton Magdy, Kirolos Ashraf | 6.0 h |
 | GCC 15 / C17 build fix, IPC failure-path code review & live Linux testing | Kirolos Nasser | 6.0 h |
 | **Total** | | **48.0 h** |
