@@ -1,0 +1,9 @@
+#At time x process y state arr w total z remain y wait k
+At time 1 process 3 started arr 1 total 19 remain 19 wait 0
+At time 20 process 3 finished arr 1 total 19 remain 0 wait 0 TA 19 WTA 1.00
+At time 21 process 1 started arr 15 total 2 remain 2 wait 6
+At time 21 process 1 stopped arr 15 total 2 remain 2 wait 6
+At time 22 process 2 started arr 1 total 2 remain 2 wait 21
+At time 24 process 2 finished arr 1 total 2 remain 0 wait 21 TA 23 WTA 11.50
+At time 25 process 1 resumed arr 15 total 2 remain 2 wait 10
+At time 27 process 1 finished arr 15 total 2 remain 0 wait 10 TA 12 WTA 6.00

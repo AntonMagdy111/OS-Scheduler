@@ -24,7 +24,7 @@ make run
 # Example (Round Robin, quantum = 3, context switch = 1):
 ./process_generator.out processes.txt resources.txt 2 3 1
 
-# Run all 50 automated test cases (fast offline check using the same sched_core.c engine via sim.out):
+# Run all 54 automated test cases (fast offline check using the same sched_core.c engine via sim.out):
 make test
 
 # Run the 6 core test cases live on the real 1-second Linux clock & System V IPC:

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Regression tests: runs test cases in tests/<case>/ and compares the output
 # with expected.log / expected.perf.
-#   bash tests/run_tests.sh                    -> fast, all 50 cases via sim.out
-#   bash tests/run_tests.sh --ipc              -> full Linux IPC on all 50 cases
+#   bash tests/run_tests.sh                    -> fast, all 54 cases via sim.out
+#   bash tests/run_tests.sh --ipc              -> full Linux IPC on all 54 cases
 #   bash tests/run_tests.sh --ipc --quick      -> full Linux IPC on 6 core cases
 #   bash tests/run_tests.sh --ipc <case1> ...  -> full Linux IPC on named cases
 cd "$(dirname "$0")/.." || exit 1
