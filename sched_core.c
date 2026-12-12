@@ -8,6 +8,13 @@
  *   2. arrivals, in ID order
  *   3. context-switch completion, RR quantum expiry, preemption checks and
  *      the choice of the next process
+ *
+ * Phase 2 bonus (RR only, one mechanism per run):
+ *   - compaction: when a request fails although enough bytes are free in
+ *     total, blocks are relocated (fewest bytes moved) so that it fits.
+ *   - swapping: when the head of the memory wait queue cannot get memory, a
+ *     Ready process with more remaining time may be written to disk to make
+ *     room for it. Transfers take SWAP_TIME seconds on the disk, not the CPU.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -34,6 +41,12 @@
 #endif
 #ifndef CHOOSE_AT_SWITCH_END
 #define CHOOSE_AT_SWITCH_END 0
+#endif
+
+/* Bonus swapping: a victim must have more than SWAP_MIN_GAIN seconds of
+ * remaining time beyond the waiting process's remaining time. */
+#ifndef SWAP_MIN_GAIN
+#define SWAP_MIN_GAIN 0
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -262,6 +275,7 @@ static void dispatch(Scheduler *s, PCB *pcb, int now)
 {
     pcb->state = STATE_RUNNING;
     pcb->readySince = now; /* aging counter reset: back to original priority */
+    pcb->swapProtected = 0; /* bonus: it ran since it got memory; may be swapped later */
     s->running = pcb;
     if (!pcb->hasStarted) {
         pcb->hasStarted = 1;
@@ -346,6 +360,16 @@ static void record_finish_statistics(Scheduler *s, const PCB *pcb, int now)
 /*                       Memory (Phase 2, RR only)                     */
 /* ------------------------------------------------------------------ */
 
+static void log_memory(Scheduler *s, const char *what, const PCB *pcb, int now)
+{
+    if (!s->memoryLog)
+        return;
+    fprintf(s->memoryLog, what, now, pcb->memsize, pcb->id, pcb->memoryStart,
+            pcb->memoryStart + pcb->memoryBlockSize - 1);
+    fputc('\n', s->memoryLog);
+    fflush(s->memoryLog);
+}
+
 /* Tries to give `pcb` its memory. Logs and returns 1 on success. */
 static int try_allocate_memory(Scheduler *s, PCB *pcb, int now)
 {
@@ -354,12 +378,79 @@ static int try_allocate_memory(Scheduler *s, PCB *pcb, int now)
         return 0;
     pcb->memoryStart = start;
     pcb->memoryBlockSize = blockSize;
-    if (s->memoryLog) {
-        fprintf(s->memoryLog, "At time %d allocated %d bytes for process %d from %d to %d\n",
-                now, pcb->memsize, pcb->id, start, start + blockSize - 1);
-        fflush(s->memoryLog);
-    }
+    pcb->swapProtected = 1; /* bonus: not a swap victim before it runs */
+    log_memory(s, "At time %d allocated %d bytes for process %d from %d to %d", pcb, now);
     return 1;
+}
+
+static int pcb_by_id(const void *a, const void *b)
+{
+    return (*(PCB *const *)a)->id - (*(PCB *const *)b)->id;
+}
+
+/*
+ * Bonus compaction. Trigger: `pcb` did not fit, but the free bytes in total
+ * are enough. Every allocated block may move (memory moves take no CPU time,
+ * as all Phase 2 memory operations). memory_compact() picks the plan that
+ * moves the fewest bytes. Each move is logged in process ID order.
+ */
+static int compact_for(Scheduler *s, PCB *pcb, int now)
+{
+    if (memory_free_bytes(&s->memory) < memory_needed_bytes(&s->memory, pcb->memsize))
+        return 0; /* compaction cannot help: really out of memory */
+
+    int count = 0;
+    for (PCB *p = s->liveHead; p; p = p->nextLive)
+        if (p->memoryStart >= 0)
+            count++;
+    PCB **owners = malloc((size_t)(count > 0 ? count : 1) * sizeof(PCB *));
+    MemBlock *blocks = malloc((size_t)(count > 0 ? count : 1) * sizeof(MemBlock));
+    if (!owners || !blocks) {
+        free(owners);
+        free(blocks);
+        return 0;
+    }
+    int n = 0;
+    for (PCB *p = s->liveHead; p; p = p->nextLive)
+        if (p->memoryStart >= 0)
+            owners[n++] = p;
+    qsort(owners, (size_t)n, sizeof(PCB *), pcb_by_id);
+    for (int i = 0; i < n; i++) {
+        blocks[i].start = owners[i]->memoryStart;
+        blocks[i].size = owners[i]->memoryBlockSize;
+        blocks[i].newStart = blocks[i].start;
+    }
+
+    int moved = memory_compact(&s->memory, blocks, n, pcb->memsize, s->fullCompaction);
+    if (moved >= 0) {
+        s->compactions++;
+        s->bytesMoved += moved;
+        for (int i = 0; i < n; i++) {
+            PCB *p = owners[i];
+            if (blocks[i].newStart == p->memoryStart)
+                continue;
+            if (s->memoryLog)
+                fprintf(s->memoryLog, "At time %d moved %d bytes of process %d from %d to %d, now %d to %d\n",
+                        now, p->memsize, p->id, p->memoryStart, p->memoryStart + p->memoryBlockSize - 1,
+                        blocks[i].newStart, blocks[i].newStart + p->memoryBlockSize - 1);
+            p->memoryStart = blocks[i].newStart;
+        }
+        if (s->memoryLog)
+            fflush(s->memoryLog);
+    }
+    free(owners);
+    free(blocks);
+    return moved >= 0;
+}
+
+/* Allocation with the selected bonus: compaction gets a second chance. */
+static int allocate_memory(Scheduler *s, PCB *pcb, int now)
+{
+    if (try_allocate_memory(s, pcb, now))
+        return 1;
+    if (s->bonus == BONUS_COMPACTION && compact_for(s, pcb, now))
+        return try_allocate_memory(s, pcb, now);
+    return 0;
 }
 
 /* Returns a finished process's block (merging holes / buddies) and logs it. */
@@ -368,14 +459,22 @@ static void free_process_memory(Scheduler *s, PCB *pcb, int now)
     if (pcb->memoryStart < 0)
         return;
     memory_free(&s->memory, pcb->memoryStart, pcb->memoryBlockSize);
-    if (s->memoryLog) {
-        fprintf(s->memoryLog, "At time %d freed %d bytes from process %d from %d to %d\n",
-                now, pcb->memsize, pcb->id, pcb->memoryStart,
-                pcb->memoryStart + pcb->memoryBlockSize - 1);
-        fflush(s->memoryLog);
-    }
+    log_memory(s, "At time %d freed %d bytes from process %d from %d to %d", pcb, now);
     pcb->memoryStart = -1;
     s->memoryFreedNow = 1;
+}
+
+/* A process that got memory: Ready at once, or, if its image is on disk
+ * (bonus swapping), after the swap-in transfer. */
+static void memory_granted(Scheduler *s, PCB *pcb, int now)
+{
+    if (pcb->swappedOut) {
+        pcb->state = STATE_SWAPPING_IN;
+        pcb->swapDoneTime = now + SWAP_TIME;
+        fifo_push(&s->swapInQueue, pcb);
+    } else {
+        make_ready(s, pcb, now);
+    }
 }
 
 /*
@@ -389,8 +488,8 @@ static void scan_memory_wait_queue(Scheduler *s, int now)
     int waiting = s->memoryWaitQueue.size;
     for (int i = 0; i < waiting; i++) {
         PCB *pcb = fifo_pop(&s->memoryWaitQueue);
-        if (try_allocate_memory(s, pcb, now))
-            make_ready(s, pcb, now);
+        if (allocate_memory(s, pcb, now))
+            memory_granted(s, pcb, now);
         else
             fifo_push(&s->memoryWaitQueue, pcb);
     }
@@ -399,12 +498,91 @@ static void scan_memory_wait_queue(Scheduler *s, int now)
 /* Step 3 for one new arrival: allocate directly, or join the wait queue. */
 static void admit_arrival(Scheduler *s, PCB *pcb, int now)
 {
-    if (!s->usesMemory || try_allocate_memory(s, pcb, now)) {
+    if (!s->usesMemory || allocate_memory(s, pcb, now)) {
         make_ready(s, pcb, now);
     } else {
         pcb->state = STATE_WAITING_MEMORY; /* not forked, not Ready */
         fifo_push(&s->memoryWaitQueue, pcb);
     }
+}
+
+/* ---------------------------- swapping ------------------------------ */
+
+/* Swap-outs that end now: the memory is released (this is a free, so the
+ * wait queue is scanned). The victims are collected in `swappedNow` and
+ * join the wait queue after the scan, so none returns in the same second. */
+static void finish_swap_outs(Scheduler *s, FifoQueue *swappedNow, int now)
+{
+    while (s->swapOutQueue.size > 0 && fifo_peek(&s->swapOutQueue)->swapDoneTime <= now) {
+        PCB *pcb = fifo_pop(&s->swapOutQueue);
+        memory_free(&s->memory, pcb->memoryStart, pcb->memoryBlockSize);
+        log_memory(s, "At time %d swapped out %d bytes of process %d from %d to %d", pcb, now);
+        s->bytesSwapped += pcb->memoryBlockSize;
+        pcb->memoryStart = -1;
+        pcb->swappedOut = 1;
+        pcb->state = STATE_WAITING_MEMORY;
+        s->memoryFreedNow = 1;
+        fifo_push(swappedNow, pcb);
+    }
+}
+
+/* Swap-ins that end now: the process is back in memory and joins Ready
+ * (before processes admitted or arriving in this second). */
+static void finish_swap_ins(Scheduler *s, int now)
+{
+    while (s->swapInQueue.size > 0 && fifo_peek(&s->swapInQueue)->swapDoneTime <= now) {
+        PCB *pcb = fifo_pop(&s->swapInQueue);
+        pcb->swappedOut = 0;
+        log_memory(s, "At time %d swapped in %d bytes of process %d from %d to %d", pcb, now);
+        s->swapIns++;
+        s->bytesSwapped += pcb->memoryBlockSize;
+        make_ready(s, pcb, now);
+    }
+}
+
+/*
+ * Swap-out decision, once per second after the arrivals. Trigger:
+ *   - the head W of the memory wait queue has no memory, and
+ *   - no swap-out is already in progress (one disk write at a time), and
+ *   - the CPU will not be left idle (something runs, a switch is in
+ *     progress, or another Ready process remains).
+ * Victim: a Ready process (never the running one) that
+ *   - has run since it last got memory (prevents ping-pong and starvation),
+ *   - has more remaining time than W (plus SWAP_MIN_GAIN): the short job
+ *     goes first, which lowers the average waiting time (as SRTF does),
+ *   - frees a hole where W fits.
+ * Among these the one with the most remaining time is chosen (ties: the one
+ * farthest back in the Ready queue, which would wait longest anyway).
+ */
+static void consider_swap_out(Scheduler *s, int now)
+{
+    PCB *waiting = fifo_peek(&s->memoryWaitQueue);
+    if (!waiting || s->swapOutQueue.size > 0)
+        return;
+    if (!s->running && !s->switching && s->readyQueue.size < 2)
+        return;
+
+    int waitingRemaining = waiting->runtime - waiting->executedTime;
+    PCB *victim = NULL;
+    int victimRemaining = 0;
+    for (PCB *p = s->readyQueue.head; p; p = p->nextInQueue) {
+        int remaining = p->runtime - p->executedTime;
+        if (p->swapProtected || remaining <= waitingRemaining + SWAP_MIN_GAIN)
+            continue;
+        if (victim && remaining < victimRemaining)
+            continue;
+        if (!memory_fits_after_free(&s->memory, p->memoryStart, p->memoryBlockSize, waiting->memsize))
+            continue;
+        victim = p;
+        victimRemaining = remaining;
+    }
+    if (!victim)
+        return;
+    fifo_remove(&s->readyQueue, victim);
+    victim->state = STATE_SWAPPING_OUT; /* keeps its memory until the write ends */
+    victim->swapDoneTime = now + SWAP_TIME;
+    fifo_push(&s->swapOutQueue, victim);
+    s->swapOuts++;
 }
 
 static void finish_running(Scheduler *s, int now)
@@ -520,11 +698,21 @@ void scheduler_tick(Scheduler *s, int now, const ProcessInfo *arrivals, int arri
     if (s->running)
         advance_running(s, now);
 
+    /* 1a. bonus swapping: disk transfers that end now */
+    FifoQueue swappedNow;
+    fifo_init(&swappedNow);
+    if (s->bonus == BONUS_SWAPPING) {
+        finish_swap_outs(s, &swappedNow, now);
+        finish_swap_ins(s, now);
+    }
+
     /* 1b. Phase 2: if memory was freed, scan the memory wait queue once.
      *     Admitted processes join the Ready queue before this second's
      *     arrivals and before a process preempted at this second. */
     if (s->usesMemory && s->memoryFreedNow)
         scan_memory_wait_queue(s, now);
+    while (swappedNow.size > 0) /* swapped-out victims queue up behind */
+        fifo_push(&s->memoryWaitQueue, fifo_pop(&swappedNow));
 
     /* 2. arrivals, in ID order (Phase 2: each tries to get memory) */
     if (arrivalCount > 0) {
@@ -541,6 +729,10 @@ void scheduler_tick(Scheduler *s, int now, const ProcessInfo *arrivals, int arri
             free(order);
         }
     }
+
+    /* 2b. bonus swapping: make room for the head of the wait queue */
+    if (s->bonus == BONUS_SWAPPING)
+        consider_swap_out(s, now);
 
     /* 3a. a context switch that ends now dispatches its chosen target */
     int justDispatched = 0;
@@ -580,11 +772,29 @@ void scheduler_enable_memory(Scheduler *s, MemoryPolicy policy, FILE *memoryLog)
     s->memoryLog = memoryLog;
     memory_init(&s->memory, policy);
     fifo_init(&s->memoryWaitQueue);
+    fifo_init(&s->swapOutQueue);
+    fifo_init(&s->swapInQueue);
+}
+
+void scheduler_enable_bonus(Scheduler *s, BonusMechanism bonus, int fullCompaction)
+{
+    s->bonus = s->usesMemory ? bonus : BONUS_NONE;
+    s->fullCompaction = fullCompaction;
+}
+
+const char *bonus_name(BonusMechanism bonus)
+{
+    switch (bonus) {
+    case BONUS_COMPACTION: return "Compaction";
+    case BONUS_SWAPPING: return "Swapping";
+    case BONUS_NONE: break;
+    }
+    return "None";
 }
 
 MemoryStats scheduler_memory_stats(const Scheduler *s)
 {
-    MemoryStats stats = {0, 0, 0, 0, 0, 0};
+    MemoryStats stats = {0, 0, 0, 0, 0, 0, 0};
     if (!s->usesMemory)
         return stats;
     for (const PCB *pcb = s->liveHead; pcb; pcb = pcb->nextLive)
@@ -596,6 +806,7 @@ MemoryStats scheduler_memory_stats(const Scheduler *s)
     stats.largestFreeBlock = memory_largest_free_block(&s->memory);
     stats.external = stats.freeBytes - stats.largestFreeBlock;
     stats.waiting = s->memoryWaitQueue.size;
+    stats.swapping = s->swapOutQueue.size + s->swapInQueue.size;
     return stats;
 }
 

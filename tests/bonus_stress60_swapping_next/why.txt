@@ -1,0 +1,3 @@
+Stress: the 60-process input of p2_stress60_* (q=3, cs=1) with swapping and policy next.
+Expected outputs come from sim.out; they match an independent model of the bonus rules,
+and memory.log replays without overlaps or lost blocks.

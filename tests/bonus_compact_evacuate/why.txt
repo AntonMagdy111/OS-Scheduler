@@ -1,0 +1,8 @@
+Compaction, cheapest plan = evacuation (Worst Fit, q=1, cs=0, bonus 1).
+t=1: P1 0-99, P2 100-109, P3 110-209, P4 210-409, P5 410-509, P6 510-765, P7 766-1021; 1022-1023 free.
+P1, P3, P5 (runtime 1) finish; free: 0-99, 110-209, 410-509 (100 each) and 1022-1023 (2) = 302 bytes.
+t=7: P8 asks for 210; the largest hole is 100 -> compaction.
+Sliding P2 alone only makes 200 bytes; sliding P2 and P4 together moves 210 bytes.
+Evacuating P2 into a hole outside the window costs only 10 bytes: P2 goes to the smallest
+outside hole that holds it (410-509), so 0-209 becomes one 210-byte hole.
+P8 gets 0-209 (the largest hole, Worst Fit).

@@ -1,0 +1,201 @@
+At time 2 allocated 75 bytes for process 1 from 0 to 74
+At time 4 allocated 135 bytes for process 2 from 75 to 209
+At time 4 allocated 36 bytes for process 3 from 210 to 245
+At time 4 allocated 84 bytes for process 4 from 246 to 329
+At time 5 allocated 220 bytes for process 5 from 330 to 549
+At time 7 allocated 201 bytes for process 6 from 550 to 750
+At time 7 allocated 27 bytes for process 7 from 751 to 777
+At time 8 allocated 202 bytes for process 8 from 778 to 979
+At time 11 allocated 29 bytes for process 10 from 980 to 1008
+At time 16 freed 84 bytes from process 4 from 246 to 329
+At time 16 allocated 58 bytes for process 12 from 246 to 303
+At time 22 moved 220 bytes of process 5 from 330 to 549, now 304 to 523
+At time 22 moved 201 bytes of process 6 from 550 to 750, now 524 to 724
+At time 22 moved 27 bytes of process 7 from 751 to 777, now 725 to 751
+At time 22 moved 202 bytes of process 8 from 778 to 979, now 752 to 953
+At time 22 moved 29 bytes of process 10 from 980 to 1008, now 954 to 982
+At time 22 allocated 34 bytes for process 23 from 983 to 1016
+At time 34 freed 202 bytes from process 8 from 752 to 953
+At time 34 allocated 142 bytes for process 13 from 752 to 893
+At time 34 allocated 53 bytes for process 18 from 894 to 946
+At time 34 moved 29 bytes of process 10 from 954 to 982, now 947 to 975
+At time 34 moved 34 bytes of process 23 from 983 to 1016, now 976 to 1009
+At time 34 allocated 8 bytes for process 34 from 1010 to 1017
+At time 52 freed 220 bytes from process 5 from 304 to 523
+At time 52 allocated 123 bytes for process 15 from 304 to 426
+At time 52 allocated 58 bytes for process 21 from 427 to 484
+At time 52 allocated 34 bytes for process 24 from 485 to 518
+At time 52 moved 201 bytes of process 6 from 524 to 724, now 519 to 719
+At time 52 moved 27 bytes of process 7 from 725 to 751, now 720 to 746
+At time 52 moved 29 bytes of process 10 from 947 to 975, now 942 to 970
+At time 52 moved 142 bytes of process 13 from 752 to 893, now 747 to 888
+At time 52 moved 53 bytes of process 18 from 894 to 946, now 889 to 941
+At time 52 moved 34 bytes of process 23 from 976 to 1009, now 971 to 1004
+At time 52 moved 8 bytes of process 34 from 1010 to 1017, now 1005 to 1012
+At time 52 allocated 8 bytes for process 43 from 1013 to 1020
+At time 58 freed 75 bytes from process 1 from 0 to 74
+At time 58 allocated 67 bytes for process 22 from 0 to 66
+At time 58 allocated 7 bytes for process 52 from 67 to 73
+At time 64 freed 27 bytes from process 7 from 720 to 746
+At time 64 allocated 17 bytes for process 31 from 720 to 736
+At time 64 moved 29 bytes of process 10 from 942 to 970, now 932 to 960
+At time 64 moved 142 bytes of process 13 from 747 to 888, now 737 to 878
+At time 64 moved 53 bytes of process 18 from 889 to 941, now 879 to 931
+At time 64 moved 34 bytes of process 23 from 971 to 1004, now 961 to 994
+At time 64 moved 8 bytes of process 34 from 1005 to 1012, now 995 to 1002
+At time 64 moved 8 bytes of process 43 from 1013 to 1020, now 1003 to 1010
+At time 64 allocated 13 bytes for process 50 from 1011 to 1023
+At time 78 freed 135 bytes from process 2 from 75 to 209
+At time 78 allocated 136 bytes for process 19 from 74 to 209
+At time 88 freed 58 bytes from process 12 from 246 to 303
+At time 88 allocated 56 bytes for process 38 from 246 to 301
+At time 102 freed 8 bytes from process 43 from 1003 to 1010
+At time 102 moved 201 bytes of process 6 from 519 to 719, now 517 to 717
+At time 102 moved 29 bytes of process 10 from 932 to 960, now 930 to 958
+At time 102 moved 142 bytes of process 13 from 737 to 878, now 735 to 876
+At time 102 moved 123 bytes of process 15 from 304 to 426, now 302 to 424
+At time 102 moved 53 bytes of process 18 from 879 to 931, now 877 to 929
+At time 102 moved 58 bytes of process 21 from 427 to 484, now 425 to 482
+At time 102 moved 34 bytes of process 23 from 961 to 994, now 959 to 992
+At time 102 moved 34 bytes of process 24 from 485 to 518, now 483 to 516
+At time 102 moved 17 bytes of process 31 from 720 to 736, now 718 to 734
+At time 102 moved 8 bytes of process 34 from 995 to 1002, now 993 to 1000
+At time 102 allocated 10 bytes for process 60 from 1001 to 1010
+At time 109 freed 67 bytes from process 22 from 0 to 66
+At time 109 allocated 67 bytes for process 36 from 0 to 66
+At time 121 freed 17 bytes from process 31 from 718 to 734
+At time 121 allocated 17 bytes for process 49 from 718 to 734
+At time 149 freed 36 bytes from process 3 from 210 to 245
+At time 151 freed 56 bytes from process 38 from 246 to 301
+At time 151 allocated 91 bytes for process 37 from 210 to 300
+At time 155 freed 123 bytes from process 15 from 302 to 424
+At time 155 allocated 93 bytes for process 26 from 301 to 393
+At time 163 freed 34 bytes from process 24 from 483 to 516
+At time 163 moved 34 bytes of process 23 from 959 to 992, now 483 to 516
+At time 163 moved 8 bytes of process 34 from 993 to 1000, now 394 to 401
+At time 163 allocated 39 bytes for process 48 from 959 to 997
+At time 165 freed 10 bytes from process 60 from 1001 to 1010
+At time 179 freed 201 bytes from process 6 from 517 to 717
+At time 179 moved 29 bytes of process 10 from 930 to 958, now 706 to 734
+At time 179 moved 142 bytes of process 13 from 735 to 876, now 511 to 652
+At time 179 moved 53 bytes of process 18 from 877 to 929, now 653 to 705
+At time 179 moved 58 bytes of process 21 from 425 to 482, now 402 to 459
+At time 179 moved 34 bytes of process 23 from 483 to 516, now 460 to 493
+At time 179 moved 39 bytes of process 48 from 959 to 997, now 735 to 773
+At time 179 moved 17 bytes of process 49 from 718 to 734, now 494 to 510
+At time 179 allocated 231 bytes for process 9 from 774 to 1004
+At time 190 freed 142 bytes from process 13 from 511 to 652
+At time 190 allocated 137 bytes for process 32 from 511 to 647
+At time 206 freed 29 bytes from process 10 from 706 to 734
+At time 217 freed 58 bytes from process 21 from 402 to 459
+At time 217 moved 53 bytes of process 18 from 653 to 705, now 402 to 454
+At time 217 allocated 86 bytes for process 39 from 648 to 733
+At time 221 freed 39 bytes from process 48 from 735 to 773
+At time 221 moved 231 bytes of process 9 from 774 to 1004, now 734 to 964
+At time 221 allocated 43 bytes for process 58 from 965 to 1007
+At time 223 freed 34 bytes from process 23 from 460 to 493
+At time 227 freed 67 bytes from process 36 from 0 to 66
+At time 227 allocated 66 bytes for process 41 from 0 to 65
+At time 229 freed 7 bytes from process 52 from 67 to 73
+At time 235 freed 17 bytes from process 49 from 494 to 510
+At time 235 moved 231 bytes of process 9 from 734 to 964, now 670 to 900
+At time 235 moved 53 bytes of process 18 from 402 to 454, now 394 to 446
+At time 235 moved 136 bytes of process 19 from 74 to 209, now 66 to 201
+At time 235 moved 93 bytes of process 26 from 301 to 393, now 293 to 385
+At time 235 moved 137 bytes of process 32 from 511 to 647, now 447 to 583
+At time 235 moved 8 bytes of process 34 from 394 to 401, now 386 to 393
+At time 235 moved 91 bytes of process 37 from 210 to 300, now 202 to 292
+At time 235 moved 86 bytes of process 39 from 648 to 733, now 584 to 669
+At time 235 moved 43 bytes of process 58 from 965 to 1007, now 901 to 943
+At time 235 allocated 66 bytes for process 46 from 944 to 1009
+At time 243 freed 137 bytes from process 32 from 447 to 583
+At time 243 allocated 125 bytes for process 42 from 447 to 571
+At time 245 freed 53 bytes from process 18 from 394 to 446
+At time 247 freed 8 bytes from process 34 from 386 to 393
+At time 250 freed 136 bytes from process 19 from 66 to 201
+At time 250 moved 125 bytes of process 42 from 447 to 571, now 66 to 190
+At time 250 allocated 159 bytes for process 16 from 386 to 544
+At time 252 freed 91 bytes from process 37 from 202 to 292
+At time 252 allocated 100 bytes for process 44 from 191 to 290
+At time 279 freed 13 bytes from process 50 from 1011 to 1023
+At time 314 freed 66 bytes from process 46 from 944 to 1009
+At time 314 moved 231 bytes of process 9 from 670 to 900, now 631 to 861
+At time 314 moved 86 bytes of process 39 from 584 to 669, now 545 to 630
+At time 314 moved 43 bytes of process 58 from 901 to 943, now 862 to 904
+At time 314 allocated 86 bytes for process 56 from 905 to 990
+At time 330 freed 93 bytes from process 26 from 293 to 385
+At time 341 freed 66 bytes from process 41 from 0 to 65
+At time 341 moved 231 bytes of process 9 from 631 to 861, now 470 to 700
+At time 341 moved 159 bytes of process 16 from 386 to 544, now 225 to 383
+At time 341 moved 86 bytes of process 39 from 545 to 630, now 384 to 469
+At time 341 moved 125 bytes of process 42 from 66 to 190, now 0 to 124
+At time 341 moved 100 bytes of process 44 from 191 to 290, now 125 to 224
+At time 341 moved 86 bytes of process 56 from 905 to 990, now 744 to 829
+At time 341 moved 43 bytes of process 58 from 862 to 904, now 701 to 743
+At time 341 allocated 184 bytes for process 25 from 830 to 1013
+At time 344 freed 231 bytes from process 9 from 470 to 700
+At time 344 allocated 227 bytes for process 14 from 470 to 696
+At time 354 freed 159 bytes from process 16 from 225 to 383
+At time 354 allocated 153 bytes for process 33 from 225 to 377
+At time 358 freed 100 bytes from process 44 from 125 to 224
+At time 361 freed 86 bytes from process 39 from 384 to 469
+At time 361 moved 153 bytes of process 33 from 225 to 377, now 125 to 277
+At time 361 allocated 181 bytes for process 27 from 278 to 458
+At time 365 freed 43 bytes from process 58 from 701 to 743
+At time 379 freed 125 bytes from process 42 from 0 to 124
+At time 379 moved 227 bytes of process 14 from 470 to 696, now 334 to 560
+At time 379 moved 181 bytes of process 27 from 278 to 458, now 153 to 333
+At time 379 moved 153 bytes of process 33 from 125 to 277, now 0 to 152
+At time 379 allocated 159 bytes for process 35 from 561 to 719
+At time 403 freed 159 bytes from process 35 from 561 to 719
+At time 403 allocated 174 bytes for process 40 from 561 to 734
+At time 405 freed 153 bytes from process 33 from 0 to 152
+At time 405 moved 227 bytes of process 14 from 334 to 560, now 181 to 407
+At time 405 moved 181 bytes of process 27 from 153 to 333, now 0 to 180
+At time 405 moved 174 bytes of process 40 from 561 to 734, now 408 to 581
+At time 405 allocated 159 bytes for process 45 from 582 to 740
+At time 411 freed 184 bytes from process 25 from 830 to 1013
+At time 411 allocated 155 bytes for process 47 from 830 to 984
+At time 417 freed 86 bytes from process 56 from 744 to 829
+At time 428 freed 181 bytes from process 27 from 0 to 180
+At time 428 moved 155 bytes of process 47 from 830 to 984, now 0 to 154
+At time 428 allocated 247 bytes for process 11 from 741 to 987
+At time 430 freed 155 bytes from process 47 from 0 to 154
+At time 430 moved 247 bytes of process 11 from 741 to 987, now 560 to 806
+At time 430 moved 227 bytes of process 14 from 181 to 407, now 0 to 226
+At time 430 moved 174 bytes of process 40 from 408 to 581, now 227 to 400
+At time 430 moved 159 bytes of process 45 from 582 to 740, now 401 to 559
+At time 430 allocated 211 bytes for process 29 from 807 to 1017
+At time 433 freed 227 bytes from process 14 from 0 to 226
+At time 433 allocated 218 bytes for process 17 from 0 to 217
+At time 436 freed 174 bytes from process 40 from 227 to 400
+At time 436 allocated 130 bytes for process 53 from 218 to 347
+At time 448 freed 211 bytes from process 29 from 807 to 1017
+At time 448 moved 247 bytes of process 11 from 560 to 806, now 507 to 753
+At time 448 moved 159 bytes of process 45 from 401 to 559, now 348 to 506
+At time 448 allocated 255 bytes for process 20 from 754 to 1008
+At time 464 freed 247 bytes from process 11 from 507 to 753
+At time 464 moved 255 bytes of process 20 from 754 to 1008, now 507 to 761
+At time 464 allocated 255 bytes for process 28 from 762 to 1016
+At time 479 freed 159 bytes from process 45 from 348 to 506
+At time 479 moved 255 bytes of process 20 from 507 to 761, now 348 to 602
+At time 479 moved 255 bytes of process 28 from 762 to 1016, now 603 to 857
+At time 479 allocated 166 bytes for process 54 from 858 to 1023
+At time 483 freed 255 bytes from process 28 from 603 to 857
+At time 483 allocated 220 bytes for process 30 from 603 to 822
+At time 485 freed 255 bytes from process 20 from 348 to 602
+At time 485 allocated 216 bytes for process 51 from 348 to 563
+At time 488 freed 218 bytes from process 17 from 0 to 217
+At time 488 allocated 201 bytes for process 55 from 0 to 200
+At time 490 freed 130 bytes from process 53 from 218 to 347
+At time 490 moved 220 bytes of process 30 from 603 to 822, now 417 to 636
+At time 490 moved 216 bytes of process 51 from 348 to 563, now 201 to 416
+At time 490 allocated 200 bytes for process 59 from 637 to 836
+At time 494 freed 166 bytes from process 54 from 858 to 1023
+At time 501 freed 216 bytes from process 51 from 201 to 416
+At time 501 moved 200 bytes of process 59 from 637 to 836, now 201 to 400
+At time 501 allocated 242 bytes for process 57 from 637 to 878
+At time 511 freed 220 bytes from process 30 from 417 to 636
+At time 519 freed 201 bytes from process 55 from 0 to 200
+At time 534 freed 242 bytes from process 57 from 637 to 878
+At time 536 freed 200 bytes from process 59 from 201 to 400

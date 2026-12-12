@@ -1,0 +1,12 @@
+Buddy compaction (q=1, cs=0, bonus 1).
+t=1: P1 128 -> 0-127; P2 64 -> 128-191; P3 64 -> 192-255; P4 256 -> 256-511;
+     P5 256 -> 512-767; P6 128 -> 768-895; P7 100 -> 128-byte block 896-1023. Memory is full.
+P1, P3, P6 (runtime 1) finish: free blocks 128@0, 64@192, 128@768 = 320 bytes, largest 128.
+None of them merges: each buddy is still allocated.
+t=8: P8 asks for 200 -> needs a 256 block. 320 >= 256 bytes are free -> compaction.
+Each aligned 256 window is tried:
+  0-255    holds P2 (64 bytes)  -> P2 moves into 128@768 (split: P2 768-831, 832-895 free)
+  256-511  holds P4 (256 bytes), 512-767 holds P5 (256 bytes)
+  768-1023 holds P7 (128 bytes) -> P7 would move into 128@0
+Cheapest: window 0-255, 64 bytes moved (packing everything would move far more).
+The empty window becomes one 256 block; P8 gets 0-255.

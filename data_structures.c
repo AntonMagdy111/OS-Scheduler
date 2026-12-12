@@ -154,3 +154,23 @@ PCB *fifo_pop(FifoQueue *queue)
     queue->size--;
     return front;
 }
+
+/* Bonus (swapping): unlinks pcb from anywhere in the queue. O(n). */
+int fifo_remove(FifoQueue *queue, PCB *pcb)
+{
+    PCB *previous = NULL;
+    for (PCB *node = queue->head; node; previous = node, node = node->nextInQueue) {
+        if (node != pcb)
+            continue;
+        if (previous)
+            previous->nextInQueue = node->nextInQueue;
+        else
+            queue->head = node->nextInQueue;
+        if (queue->tail == node)
+            queue->tail = previous;
+        node->nextInQueue = NULL;
+        queue->size--;
+        return 1;
+    }
+    return 0;
+}

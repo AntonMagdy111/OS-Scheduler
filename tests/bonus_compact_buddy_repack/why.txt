@@ -1,0 +1,10 @@
+Buddy compaction fallback: full repack (q=1, cs=0, bonus 1).
+t=1: every 256-byte quarter of memory gets a 128 block, a 64 block and a short 64 block
+(P1-P3 in 0-255, P4-P6 in 256-511, P7-P9 in 512-767, P10-P12 in 768-1023).
+The short ones (P3, P6, P9, P12) finish by t=13, leaving four separate 64-byte free blocks
+(256 bytes in total, largest 64).
+t=14: P13 asks for 256. No single 256 window can be emptied: its 128 block does not fit in
+any free 64 block outside. So all blocks are packed from address 0 in decreasing size
+(128s first, then 64s); each lands on a multiple of its size, and 768-1023 becomes free.
+Moved: P4, P7, P10 (128 each) and P2, P5, P11 (64 each) = 576 bytes; P1 (0) and P8 (640)
+are already where packing puts them. P13 gets 768-1023.

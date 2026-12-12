@@ -1,7 +1,7 @@
 #!/bin/bash
 # Regression tests: runs test cases in tests/<case>/ and compares the output
 # with expected.log / expected.perf, and (Phase 2, RR) expected.memory.log.
-# params: <algorithm> <quantum> <context_switch> [memory_policy]
+# params: <algorithm> <quantum> <context_switch> [memory_policy] [bonus 0|1|2]
 #   bash tests/run_tests.sh                    -> fast, all cases via sim.out
 #   bash tests/run_tests.sh --ipc              -> full Linux IPC on all cases
 #   bash tests/run_tests.sh --ipc --quick      -> full Linux IPC on 6 core cases
@@ -16,7 +16,7 @@ fi
 
 cases=()
 if [ "$1" == "--quick" ]; then
-    cases=(single_process_a3 sjf_example rr_example hpf_output_example hpf_inheritance_example p2_doc_example_buddy p2_wait_queue_order p2_sjf_ignores_memory)
+    cases=(single_process_a3 sjf_example rr_example hpf_output_example hpf_inheritance_example p2_doc_example_buddy p2_wait_queue_order p2_sjf_ignores_memory bonus_compact_slide bonus_swap_basic)
 elif [ "$#" -gt 0 ]; then
     cases=("$@")
 else
@@ -37,15 +37,16 @@ for name in "${cases[@]}"; do
         continue
     fi
     if [ -f "$dir/params" ]; then
-        read -r algorithm quantum switch policy < "$dir/params"
+        read -r algorithm quantum switch policy bonus < "$dir/params"
     elif [ -f "$dir/args" ]; then
-        read -r algorithm quantum switch policy < "$dir/args"
+        read -r algorithm quantum switch policy bonus < "$dir/args"
     else
         continue
     fi
     [ -z "$quantum" ] && quantum=1
     [ -z "$switch" ] && switch=1
     [ -z "$policy" ] && policy=1
+    [ -z "$bonus" ] && bonus=0
 
     # Remove stale outputs before running so a failed run can never match old files.
     rm -f /tmp/scheduler_test.log /tmp/scheduler_test.perf /tmp/scheduler_test.memory.log
@@ -54,12 +55,12 @@ for name in "${cases[@]}"; do
     fi
 
     if [ "$mode" == "sim" ]; then
-        timeout 60 ./sim.out "$dir/processes.txt" "$dir/resources.txt" "$algorithm" "$quantum" "$switch" "$policy" \
+        timeout 60 ./sim.out --bonus "$bonus" "$dir/processes.txt" "$dir/resources.txt" "$algorithm" "$quantum" "$switch" "$policy" \
             /tmp/scheduler_test.log /tmp/scheduler_test.perf /tmp/scheduler_test.memory.log
         rc=$?
     else
         ./process_generator.out "$dir/processes.txt" "$dir/resources.txt" \
-            "$algorithm" "$quantum" "$switch" "$policy" > /dev/null
+            "$algorithm" "$quantum" "$switch" "$policy" "$bonus" > /dev/null
         rc=$?
         if [ -f scheduler.log ]; then cp scheduler.log /tmp/scheduler_test.log; fi
         if [ -f scheduler.perf ]; then cp scheduler.perf /tmp/scheduler_test.perf; fi

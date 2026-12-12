@@ -1,0 +1,13 @@
+Swapping lets a short process in while long ones fill memory (Best Fit, q=2, cs=1, bonus 2).
+t=1: P1..P4 (256 bytes, runtime 12 each) fill all 1024 bytes.
+t=3: P5 (100 bytes, runtime 2) arrives and joins the memory wait queue.
+     No victim yet: P2, P3, P4 have not run since they got memory (protected) and P1 is
+     still on the CPU when the decision is made.
+t=4: P1 is Ready and has run; it has 10 seconds left > P5's 2, and freeing its block
+     makes room for P5 -> P1 starts swapping out (1 second disk write).
+t=5: the write ends: "swapped out" frees 0-255, the wait queue is scanned, P5 gets 0-99.
+     P1 joins the memory wait queue.
+t=15: P5 finishes and frees 0-99; P1 gets 0-255 again ("allocated") and is read back.
+t=16: "swapped in": P1 joins the Ready queue.
+P5 starts at t=13 instead of t=73: its WTA is 6.00 instead of 36.00, and the average WTA
+falls from 11.63 to 5.83 with the same CPU utilization (66%).

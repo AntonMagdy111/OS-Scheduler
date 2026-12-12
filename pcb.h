@@ -12,6 +12,8 @@ typedef enum {
     STATE_RUNNING,  /* currently on the CPU                    */
     STATE_BLOCKED,  /* waiting for a resource held by another  */
     STATE_WAITING_MEMORY, /* arrived, no memory yet (Phase 2, RR) */
+    STATE_SWAPPING_OUT,   /* bonus: being written to disk, still holds memory */
+    STATE_SWAPPING_IN,    /* bonus: memory allocated, being read from disk    */
     STATE_FINISHED  /* done (PCB is about to be deleted)       */
 } ProcessState;
 
@@ -35,6 +37,11 @@ typedef struct PCB {
     /* ---- memory (Phase 2, RR only) ---- */
     int memoryStart;       /* first byte of the block, -1 if none        */
     int memoryBlockSize;   /* bytes reserved (Buddy rounds up)           */
+
+    /* ---- bonus: swapping ---- */
+    int swappedOut;        /* 1 while its memory image is on disk        */
+    int swapDoneTime;      /* time the current disk transfer completes   */
+    int swapProtected;     /* 1 from getting memory until its next dispatch */
 
     /* ---- dynamic state ---- */
     ProcessState state;

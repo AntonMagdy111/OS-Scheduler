@@ -1,0 +1,3 @@
+SJF ignores the bonus selector: compaction/swapping are RR-only.
+Same input as p2_sjf_ignores_memory, run with bonus 1: scheduler.log and scheduler.perf are
+unchanged and memory.log is not created.

@@ -1,0 +1,5 @@
+Swapping only helps a shorter process (Worst Fit, q=2, cs=1, bonus 2).
+P1..P4 (256 bytes, runtime 6) fill memory; P5 (100 bytes, runtime 20) waits from t=3.
+Every Ready process has less remaining time than P5 (at most 6 < 20), so swapping one out
+would delay a short job to help a long one: no swap happens.
+All outputs equal the run without the bonus (memory.log has no swap lines).

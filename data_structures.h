@@ -39,5 +39,6 @@ void fifo_init(FifoQueue *queue);
 void fifo_push(FifoQueue *queue, PCB *pcb); /* O(1) */
 PCB *fifo_peek(const FifoQueue *queue);     /* O(1) */
 PCB *fifo_pop(FifoQueue *queue);            /* O(1) */
+int  fifo_remove(FifoQueue *queue, PCB *pcb); /* O(n), bonus swapping */
 
 #endif

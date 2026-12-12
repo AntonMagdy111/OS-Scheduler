@@ -5,12 +5,16 @@
  * scheduler.log / scheduler.perf / memory.log as the full system, instantly.
  * Used for regression tests (tests/run_tests.sh) and for the report.
  *
- * Usage: sim.out [--frag <file>] <processes.txt> <resources.txt> <algorithm 1-4>
+ * Usage: sim.out [options] <processes.txt> <resources.txt> <algorithm 1-4>
  *                [quantum] [context_switch] [memory_policy 1-4]
  *                [log_path] [perf_path] [memory_log_path]
- *
- * --frag writes one line per second with the fragmentation measured after
- * that second's memory events (RR only), for the Phase 2 report.
+ * Options (before the positional arguments, any order):
+ *   --frag <file>      one line per second with the fragmentation measured
+ *                      after that second's memory events (RR only)
+ *   --bonus <0|1|2>    Phase 2 bonus: 0 none, 1 compaction, 2 swapping (RR only)
+ *   --full-compaction  classic full compaction instead of the cheapest plan
+ *                      (only to compare the two)
+ *   --stats <file>     bonus counters and averages at the end of the run
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,14 +25,31 @@
 
 int main(int argc, char *argv[])
 {
-    const char *fragPath = NULL;
-    if (argc > 2 && strcmp(argv[1], "--frag") == 0) {
-        fragPath = argv[2];
+    const char *fragPath = NULL, *statsPath = NULL;
+    int bonus = BONUS_NONE, fullCompaction = 0;
+    while (argc > 1 && strncmp(argv[1], "--", 2) == 0) {
+        if (strcmp(argv[1], "--full-compaction") == 0) {
+            fullCompaction = 1;
+            argv += 1;
+            argc -= 1;
+            continue;
+        }
+        if (argc < 3)
+            break;
+        if (strcmp(argv[1], "--frag") == 0)
+            fragPath = argv[2];
+        else if (strcmp(argv[1], "--stats") == 0)
+            statsPath = argv[2];
+        else if (strcmp(argv[1], "--bonus") == 0)
+            bonus = atoi(argv[2]);
+        else
+            break;
         argv += 2;
         argc -= 2;
     }
-    if (argc < 4) {
-        fprintf(stderr, "Usage: %s [--frag file] <processes> <resources> <algorithm 1-4> "
+    if (argc < 4 || bonus < BONUS_NONE || bonus > BONUS_SWAPPING) {
+        fprintf(stderr, "Usage: %s [--frag file] [--bonus 0|1|2] [--full-compaction] [--stats file] "
+                        "<processes> <resources> <algorithm 1-4> "
                         "[quantum] [context_switch] [memory_policy 1-4] [log] [perf] [memory_log]\n",
                 argv[0]);
         return 1;
@@ -85,10 +106,13 @@ int main(int argc, char *argv[])
         free_processes(processes, count);
         return 1;
     }
-    if (algorithm == ALGO_RR)
+    if (algorithm == ALGO_RR) {
         scheduler_enable_memory(&scheduler, (MemoryPolicy)policy, memoryLog);
+        scheduler_enable_bonus(&scheduler, (BonusMechanism)bonus, fullCompaction);
+    }
     if (fragFile)
-        fprintf(fragFile, "#time allocated free largest_free internal external waiting\n");
+        fprintf(fragFile, "#time allocated free largest_free internal external waiting swapping\n");
+    long sumAllocated = 0, sumExternal = 0, sumWaiting = 0, seconds = 0;
 
     int nextProcess = 0;
     for (int now = 1; nextProcess < count || !scheduler_is_idle(&scheduler); now++) {
@@ -100,16 +124,20 @@ int main(int argc, char *argv[])
          * it means a memory-manager bug. Stop instead of waiting forever. */
         if (nextProcess == count && scheduler.usesMemory && scheduler.running == NULL &&
             !scheduler.switching && scheduler.readyQueue.size == 0 &&
+            scheduler.swapOutQueue.size == 0 && scheduler.swapInQueue.size == 0 &&
             scheduler.memoryWaitQueue.size > 0) {
             fprintf(stderr, "Error: %d process(es) wait for memory that can never be freed\n",
                     scheduler.memoryWaitQueue.size);
             break;
         }
-        if (fragFile) {
-            MemoryStats m = scheduler_memory_stats(&scheduler);
-            fprintf(fragFile, "%d %d %d %d %d %d %d\n", now, m.allocatedBytes, m.freeBytes,
-                    m.largestFreeBlock, m.internal, m.external, m.waiting);
-        }
+        MemoryStats m = scheduler_memory_stats(&scheduler);
+        sumAllocated += m.allocatedBytes;
+        sumExternal += m.external;
+        sumWaiting += m.waiting;
+        seconds++;
+        if (fragFile)
+            fprintf(fragFile, "%d %d %d %d %d %d %d %d\n", now, m.allocatedBytes, m.freeBytes,
+                    m.largestFreeBlock, m.internal, m.external, m.waiting, m.swapping);
     }
 
     int exitCode = 0;
@@ -119,6 +147,20 @@ int main(int argc, char *argv[])
         exitCode = 1;
     }
     scheduler_write_perf(&scheduler, perfFile);
+    if (statsPath) {
+        FILE *stats = fopen(statsPath, "w");
+        if (stats) {
+            double n = seconds > 0 ? (double)seconds : 1.0;
+            fprintf(stats, "bonus %s\n", bonus_name(scheduler.bonus));
+            fprintf(stats, "finish_time %d\n", scheduler.lastFinishTime);
+            fprintf(stats, "compactions %ld\nbytes_moved %ld\n", scheduler.compactions, scheduler.bytesMoved);
+            fprintf(stats, "swap_outs %ld\nswap_ins %ld\nbytes_swapped %ld\n",
+                    scheduler.swapOuts, scheduler.swapIns, scheduler.bytesSwapped);
+            fprintf(stats, "avg_memory_used %.2f\navg_external %.2f\navg_waiting_queue %.2f\n",
+                    sumAllocated / n, sumExternal / n, sumWaiting / n);
+            fclose(stats);
+        }
+    }
     scheduler_destroy(&scheduler);
     fclose(logFile);
     fclose(perfFile);

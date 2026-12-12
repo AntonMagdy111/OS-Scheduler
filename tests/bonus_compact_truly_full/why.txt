@@ -1,0 +1,5 @@
+Compaction cannot help when memory is really full (Best Fit, q=2, cs=1, bonus 1).
+t=1: P1..P4 take 0-1017; only 1018-1023 (6 bytes) is free.
+t=2: P5 asks for 10 and t=3 P6 asks for 20: free bytes (6) < request, so compaction is not
+tried (nothing is moved) and both wait in the memory wait queue, as in Phase 2.
+The output equals the run without the bonus.

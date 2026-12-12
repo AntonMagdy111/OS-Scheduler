@@ -1,0 +1,4 @@
+Compaction is only a fallback (Worst Fit, q=2, cs=1, bonus 1).
+Same input as p2_wait_queue_order. Every failed request there fails because the free
+bytes in total are too few, so compaction never runs and every output (scheduler.log,
+scheduler.perf, memory.log) equals the Phase 2 output.

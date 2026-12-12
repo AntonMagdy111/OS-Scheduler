@@ -2,6 +2,7 @@
  * memory.c
  * Phase 2 memory policies: Best Fit, Worst Fit, Next Fit and Buddy.
  */
+#include <stdlib.h>
 #include <string.h>
 
 #include "memory.h"
@@ -281,4 +282,303 @@ int memory_is_all_free(const MemoryManager *m)
     if (m->policy == MEM_BUDDY)
         return m->freeCount[BUDDY_ORDERS - 1] == 1;
     return m->holeCount == 1 && m->holes[0].start == 0 && m->holes[0].size == MEMORY_SIZE;
+}
+
+/* ------------------------------------------------------------------ */
+/*                  Bonus: compaction (moves few bytes)                */
+/* ------------------------------------------------------------------ */
+
+int memory_needed_bytes(const MemoryManager *m, int memsize)
+{
+    return m->policy == MEM_BUDDY ? buddy_block_size(memsize) : memsize;
+}
+
+int memory_fits_after_free(const MemoryManager *m, int start, int size, int memsize)
+{
+    MemoryManager trial = *m; /* ~5 KB copy; the real manager is untouched */
+    int s, b;
+    memory_free(&trial, start, size);
+    return memory_allocate(&trial, memsize, &s, &b);
+}
+
+/* An allocated block in address order; `owner` indexes the caller's array. */
+typedef struct {
+    int owner;
+    int start;
+    int size;
+} Slot;
+
+static int slot_by_start(const void *a, const void *b)
+{
+    return ((const Slot *)a)->start - ((const Slot *)b)->start;
+}
+
+/* Bytes moved by a plan: the blocks whose address changes. */
+static int plan_cost(const Slot *slots, const int *plan, int n)
+{
+    int cost = 0;
+    for (int k = 0; k < n; k++)
+        if (plan[k] != slots[k].start)
+            cost += slots[k].size;
+    return cost;
+}
+
+/*
+ * Window plan "evacuate": the blocks first..last leave the window and are put
+ * into holes outside it (largest block first, each into the smallest outside
+ * hole that holds it, lowest address on a tie). The whole window, with its
+ * gaps, becomes one hole. Returns 1 if every block found a place.
+ */
+static int plan_evacuate(const Slot *slots, int n, int first, int last, int *plan)
+{
+    int holeStart[MEMORY_SIZE + 1], holeFree[MEMORY_SIZE + 1], holes = 0;
+    for (int g = 0; g <= n; g++) { /* gap g lies before slot g (gap n after the last) */
+        if (g >= first && g <= last + 1)
+            continue; /* this gap is part of the window */
+        int from = g == 0 ? 0 : slots[g - 1].start + slots[g - 1].size;
+        int to = g == n ? MEMORY_SIZE : slots[g].start;
+        if (to > from) {
+            holeStart[holes] = from;
+            holeFree[holes++] = to - from;
+        }
+    }
+    for (int k = 0; k < n; k++)
+        plan[k] = slots[k].start;
+
+    int placed[MEMORY_SIZE] = {0};
+    for (int round = first; round <= last; round++) {
+        int pick = -1; /* largest unplaced block, lowest address on a tie */
+        for (int k = first; k <= last; k++)
+            if (!placed[k - first] && (pick == -1 || slots[k].size > slots[pick].size))
+                pick = k;
+        int target = -1;
+        for (int h = 0; h < holes; h++)
+            if (holeFree[h] >= slots[pick].size &&
+                (target == -1 || holeFree[h] < holeFree[target]))
+                target = h;
+        if (target == -1)
+            return 0;
+        plan[pick] = holeStart[target];
+        holeStart[target] += slots[pick].size;
+        holeFree[target] -= slots[pick].size;
+        placed[pick - first] = 1;
+    }
+    return 1;
+}
+
+static void rebuild_holes(MemoryManager *m, Slot *slots, int n)
+{
+    qsort(slots, (size_t)n, sizeof(Slot), slot_by_start);
+    m->holeCount = 0;
+    int end = 0;
+    for (int k = 0; k < n; k++) {
+        if (slots[k].start > end) {
+            m->holes[m->holeCount].start = end;
+            m->holes[m->holeCount++].size = slots[k].start - end;
+        }
+        end = slots[k].start + slots[k].size;
+    }
+    if (end < MEMORY_SIZE) {
+        m->holes[m->holeCount].start = end;
+        m->holes[m->holeCount++].size = MEMORY_SIZE - end;
+    }
+}
+
+/*
+ * Contiguous policies. Memory looks like  gap0 B0 gap1 B1 ... B(n-1) gapN.
+ * For every run of neighbouring blocks Bi..Bj two plans are tried; each
+ * turns the run (with its gaps) into one hole:
+ *   slide   : Bi..Bj move down against B(i-1); the gaps collect after Bj
+ *             (a block with no gap before it does not move)
+ *   evacuate: Bi..Bj move into holes outside the run; the whole run
+ *             (blocks and gaps) becomes the hole
+ * The plan with the fewest moved bytes wins (first found on a tie).
+ * Sliding up instead of down is never cheaper: if sliding Bi..Bj up moves
+ * Bi..Bk, sliding Bi..Bk down makes the same hole and moves no more bytes.
+ * Full compaction is "slide" over all blocks, so a plan always exists
+ * when enough bytes are free.
+ */
+static int contiguous_compact(MemoryManager *m, MemBlock *blocks, int n, int memsize, int full)
+{
+    Slot *slots = malloc((size_t)(n > 0 ? n : 1) * sizeof(Slot));
+    int *plan = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+    int *best = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+    int gap[MEMORY_SIZE + 2];
+    if (!slots || !plan || !best) {
+        free(slots); free(plan); free(best);
+        return -1;
+    }
+    for (int k = 0; k < n; k++) {
+        slots[k].owner = k;
+        slots[k].start = blocks[k].start;
+        slots[k].size = blocks[k].size;
+    }
+    qsort(slots, (size_t)n, sizeof(Slot), slot_by_start);
+    for (int g = 0; g <= n; g++) {
+        int from = g == 0 ? 0 : slots[g - 1].start + slots[g - 1].size;
+        int to = g == n ? MEMORY_SIZE : slots[g].start;
+        gap[g] = to - from;
+    }
+
+    int bestCost = -1;
+    if (full) { /* comparison mode: every block slides down to address 0 */
+        int at = 0;
+        for (int k = 0; k < n; k++) { best[k] = at; at += slots[k].size; }
+        bestCost = plan_cost(slots, best, n);
+    }
+    for (int i = 0; i < n && !full; i++) {
+        int gaps = gap[i], sizes = 0;
+        for (int j = i; j < n; j++) {
+            gaps += gap[j + 1];
+            sizes += slots[j].size;
+            if (gaps + sizes < memsize)
+                continue; /* even an empty run would be too small */
+
+            if (gaps >= memsize) { /* slide */
+                for (int k = 0; k < n; k++) plan[k] = slots[k].start;
+                int at = i == 0 ? 0 : slots[i - 1].start + slots[i - 1].size;
+                for (int k = i; k <= j; k++) { plan[k] = at; at += slots[k].size; }
+                int cost = plan_cost(slots, plan, n);
+                if (bestCost < 0 || cost < bestCost) { bestCost = cost; memcpy(best, plan, n * sizeof(int)); }
+            }
+            if (plan_evacuate(slots, n, i, j, plan)) {
+                int cost = plan_cost(slots, plan, n);
+                if (bestCost < 0 || cost < bestCost) { bestCost = cost; memcpy(best, plan, n * sizeof(int)); }
+            }
+            /* Once the gaps alone are enough, a longer run only moves more
+             * bytes, so this is the best run that starts at block i. */
+            if (gaps >= memsize)
+                break;
+        }
+    }
+
+    if (bestCost >= 0) {
+        for (int k = 0; k < n; k++) {
+            blocks[slots[k].owner].newStart = best[k];
+            slots[k].start = best[k];
+        }
+        rebuild_holes(m, slots, n);
+    }
+    free(slots); free(plan); free(best);
+    return bestCost;
+}
+
+/* Buddy: rebuilds the free lists for "blocks packed at the bottom, the rest free". */
+static void buddy_free_range(MemoryManager *m, int from)
+{
+    while (from < MEMORY_SIZE) {
+        int order = BUDDY_ORDERS - 1;
+        while ((from & ((1 << order) - 1)) != 0 || from + (1 << order) > MEMORY_SIZE)
+            order--;
+        buddy_mark_free(m, from, order);
+        from += 1 << order;
+    }
+}
+
+/*
+ * Buddy. The request needs one free block of size 2^k. Every aligned window
+ * of that size is tried: its allocated blocks are moved into free blocks
+ * outside the window (largest first, normal buddy placement), then the empty
+ * window is freed and merges with its buddy. The window that moves the
+ * fewest bytes wins (lowest address on a tie).
+ * If no window works, all blocks are packed from address 0 in decreasing
+ * size; each then starts at a multiple of its size, so the buddy rules hold.
+ */
+static int buddy_compact(MemoryManager *m, MemBlock *blocks, int n, int memsize, int full)
+{
+    int need = buddy_block_size(memsize);
+    if (memory_free_bytes(m) < need)
+        return -1;
+
+    int *order = malloc((size_t)(n > 0 ? n : 1) * sizeof(int)); /* largest first */
+    int *dest = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+    int *bestDest = malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+    MemoryManager *trial = malloc(sizeof(MemoryManager));
+    MemoryManager *bestManager = malloc(sizeof(MemoryManager));
+    if (!order || !dest || !bestDest || !trial || !bestManager) {
+        free(order); free(dest); free(bestDest); free(trial); free(bestManager);
+        return -1;
+    }
+    for (int k = 0; k < n; k++)
+        order[k] = k;
+    for (int a = 1; a < n; a++) { /* insertion sort: size desc, start asc */
+        int key = order[a], b = a - 1;
+        while (b >= 0 && (blocks[order[b]].size < blocks[key].size ||
+                          (blocks[order[b]].size == blocks[key].size &&
+                           blocks[order[b]].start > blocks[key].start))) {
+            order[b + 1] = order[b];
+            b--;
+        }
+        order[b + 1] = key;
+    }
+
+    int bestCost = -1;
+    for (int w = 0; !full && w + need <= MEMORY_SIZE; w += need) {
+        int cost = 0, usable = 1;
+        for (int k = 0; k < n && usable; k++) {
+            int s = blocks[k].start, e = s + blocks[k].size;
+            if (s < w + need && e > w) {
+                if (s < w || e > w + need)
+                    usable = 0; /* a bigger block covers the window */
+                else
+                    cost += blocks[k].size;
+            }
+        }
+        if (!usable || (bestCost >= 0 && cost >= bestCost))
+            continue;
+
+        *trial = *m;
+        for (int a = w; a < w + need; a++) /* the window's free pieces are reserved */
+            if (trial->freeOrderAt[a] >= 0)
+                buddy_unmark_free(trial, a, trial->freeOrderAt[a]);
+        for (int k = 0; k < n; k++)
+            dest[k] = blocks[k].start;
+        for (int r = 0; r < n && usable; r++) {
+            int k = order[r];
+            if (blocks[k].start < w || blocks[k].start >= w + need)
+                continue;
+            int s, size;
+            if (!buddy_allocate(trial, blocks[k].size, &s, &size))
+                usable = 0;
+            else
+                dest[k] = s;
+        }
+        if (!usable)
+            continue;
+        buddy_free(trial, w, need); /* the empty window, merged with free buddies */
+        bestCost = cost;
+        *bestManager = *trial;
+        memcpy(bestDest, dest, n * sizeof(int));
+    }
+
+    if (bestCost < 0) { /* full repack */
+        memcpy(bestManager, m, sizeof *m);
+        memset(bestManager->freeOrderAt, -1, sizeof bestManager->freeOrderAt);
+        memset(bestManager->freeCount, 0, sizeof bestManager->freeCount);
+        int at = 0;
+        bestCost = 0;
+        for (int r = 0; r < n; r++) {
+            int k = order[r];
+            bestDest[k] = at;
+            if (at != blocks[k].start)
+                bestCost += blocks[k].size;
+            at += blocks[k].size;
+        }
+        buddy_free_range(bestManager, at);
+    }
+
+    *m = *bestManager;
+    for (int k = 0; k < n; k++)
+        blocks[k].newStart = bestDest[k];
+    free(order); free(dest); free(bestDest); free(trial); free(bestManager);
+    return bestCost;
+}
+
+int memory_compact(MemoryManager *m, MemBlock *blocks, int count, int memsize, int full)
+{
+    if (memory_free_bytes(m) < memory_needed_bytes(m, memsize))
+        return -1;
+    if (m->policy == MEM_BUDDY)
+        return buddy_compact(m, blocks, count, memsize, full);
+    return contiguous_compact(m, blocks, count, memsize, full);
 }

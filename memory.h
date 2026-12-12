@@ -77,4 +77,35 @@ int buddy_block_size(int size);
 
 const char *memory_policy_name(MemoryPolicy policy);
 
+/* ------------------------------------------------------------------ */
+/*                    Bonus: compaction support                        */
+/* ------------------------------------------------------------------ */
+
+/* One allocated block as the caller sees it. memory_compact() fills newStart. */
+typedef struct {
+    int start;
+    int size;     /* bytes reserved (memoryBlockSize)                 */
+    int newStart; /* address after compaction (== start if not moved) */
+} MemBlock;
+
+/*
+ * Called after memory_allocate(memsize) failed. `blocks` lists every
+ * allocated block (any order). Relocates blocks so that a later
+ * memory_allocate(memsize) succeeds, moving as few bytes as it can, and
+ * rebuilds the free structures.
+ *
+ *   full = 0 : cheapest plan (the bonus mechanism)
+ *   full = 1 : classic full compaction, kept only for the comparison
+ *
+ * Returns the number of bytes moved, or -1 (nothing changed) when the free
+ * bytes are not enough even after compaction.
+ */
+int memory_compact(MemoryManager *memory, MemBlock *blocks, int count, int memsize, int full);
+
+/* Bytes a request really occupies: memsize, or the rounded block for Buddy. */
+int memory_needed_bytes(const MemoryManager *memory, int memsize);
+
+/* Bonus swapping: would memsize fit if [start, start+size) were freed? Read-only. */
+int memory_fits_after_free(const MemoryManager *memory, int start, int size, int memsize);
+
 #endif

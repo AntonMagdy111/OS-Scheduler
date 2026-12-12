@@ -1,0 +1,11 @@
+Swapping picks only a victim whose block really makes room (Buddy, q=1, cs=0, bonus 2).
+t=1: P1 128 -> 0-127, P2 128 -> 128-255 (runtime 30 each); P3, P4, P5 256 each (runtime 10).
+     Memory is full.
+t=2: P6 (200 bytes -> needs a 256 block, runtime 3) waits. Every Ready process is still
+     protected (has not run since it got memory).
+t=3, t=4: P1 and P2 have run and have 29 seconds left, but freeing one 128 block cannot give
+     a 256 block: its buddy (the other 128) is still allocated. They are skipped.
+t=5: P3 has run, has 9 > 3 seconds left, and its 256 block fits P6 -> swap-out starts.
+     (P4 is on the CPU at that moment and is never a candidate.)
+t=6: "swapped out" frees 256-511; P6 gets it. P3 waits for memory.
+t=20: P6 finishes; P3 gets 256-511 back; t=21 "swapped in", P3 is Ready again.

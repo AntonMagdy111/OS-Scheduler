@@ -1,0 +1,9 @@
+Victim choice: most remaining time, ties -> farthest back in the Ready queue
+(Worst Fit, q=2, cs=0, bonus 2).
+t=1: P1, P2 (runtime 30) and P3, P4 (runtime 10), 256 bytes each, fill memory.
+     They run in turn: P1 1-3, P2 3-5, P3 5-7, P4 7-9.
+t=8: P5 (100 bytes, runtime 2) waits. P4 is on the CPU; the Ready queue is P1, P2, P3,
+     all have run and all have more than 2 seconds left: P1 28, P2 28, P3 8.
+     The most remaining time is 28 (P1 and P2); the tie goes to P2, which is farther back
+     in the Ready queue and would wait longest anyway -> P2 swaps out.
+t=9: P2's write ends, P5 gets 256-355.

@@ -1,0 +1,8 @@
+Compaction, cheapest plan = a 10-byte slide (Best Fit, q=2, cs=0, bonus 1).
+t=1: P1..P6 fill memory exactly: P1 0-149, P2 150-159, P3 160-309, P4 310-559, P5 560-809, P6 810-1023.
+P1 and P3 (runtime 1) finish at t=2 and t=5 and leave two 150-byte holes, 0-149 and 160-309,
+separated only by P2 (10 bytes).
+t=6: P7 asks for 256. Largest hole 150 < 256, but 300 bytes are free in total -> compaction.
+Cheapest plan: slide P2 down to 0-9 (10 bytes moved); the holes join into 10-309 (300 bytes).
+Full compaction would also move P4, P5 and P6: 10 + 250 + 250 + 214 = 724 bytes.
+P7 gets 10-265. scheduler.log is what it would be if memory were never fragmented.

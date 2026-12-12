@@ -6,8 +6,9 @@
  * clears all IPC resources cleanly without affecting external processes.
  *
  * Usage:
- *   process_generator.out [processes.txt] [resources.txt] [algorithm] [quantum] [context_switch] [memory_policy]
+ *   process_generator.out [processes.txt] [resources.txt] [algorithm] [quantum] [context_switch] [memory_policy] [bonus]
  *   memory_policy (RR only): 1 = Worst Fit, 2 = Next Fit, 3 = Buddy, 4 = Best Fit
+ *   bonus (RR only): 0 = none, 1 = compaction, 2 = swapping (one per run)
  * Missing algorithm parameters are asked interactively.
  */
 #include "headers.h"
@@ -217,15 +218,20 @@ int main(int argc, char *argv[])
     printf("Loaded %d processes from %s\n", processCount, processesPath);
 
     /* 2. Ask for the scheduling algorithm and its parameters */
-    int algorithm, quantum = 1, contextSwitch = 1, memoryPolicy = 0;
+    int algorithm, quantum = 1, contextSwitch = 1, memoryPolicy = 0, bonus = -1;
     if (argc > 3) {
         algorithm = atoi(argv[3]);
         quantum = argc > 4 ? atoi(argv[4]) : 1;
         contextSwitch = argc > 5 ? atoi(argv[5]) : 1;
         if (algorithm == 2 && argc > 6)
             memoryPolicy = atoi(argv[6]);
+        if (algorithm == 2 && argc > 7)
+            bonus = atoi(argv[7]);
+        else if (algorithm == 2 && argc > 6)
+            bonus = 0; /* Phase 2 command line without the bonus argument */
         if (algorithm < 1 || algorithm > 4 || quantum <= 0 || contextSwitch < 0 ||
-            (algorithm == 2 && argc > 6 && (memoryPolicy < 1 || memoryPolicy > 4))) {
+            (algorithm == 2 && argc > 6 && (memoryPolicy < 1 || memoryPolicy > 4)) ||
+            (algorithm == 2 && argc > 7 && (bonus < 0 || bonus > 2))) {
             fprintf(stderr, "Invalid algorithm parameters\n");
             free_processes(processes, processCount);
             return 1;
@@ -252,6 +258,16 @@ int main(int argc, char *argv[])
                "  4. Best Fit\n");
         memoryPolicy = read_int("Memory policy: ", REQUIRED, 1, 4);
     }
+    /* Bonus: compaction and swapping never run together; one is chosen. */
+    if (algorithm == 2 && bonus == -1) {
+        printf("Bonus mechanism:\n"
+               "  0. None\n"
+               "  1. Compaction\n"
+               "  2. Swapping\n");
+        bonus = read_int("Bonus mechanism [0]: ", 0, 0, 2);
+    }
+    if (bonus < 0)
+        bonus = 0;
     if (algorithm == 2 && !check_memory_sizes(processes, processCount)) {
         free_processes(processes, processCount);
         return 1;
@@ -273,13 +289,14 @@ int main(int argc, char *argv[])
     char *clockArguments[] = {"clk.out", NULL};
     clockPid = spawn("./clk.out", clockArguments);
 
-    char algorithmText[16], quantumText[16], switchText[16], policyText[16];
+    char algorithmText[16], quantumText[16], switchText[16], policyText[16], bonusText[16];
     snprintf(algorithmText, sizeof algorithmText, "%d", algorithm);
     snprintf(quantumText, sizeof quantumText, "%d", quantum);
     snprintf(switchText, sizeof switchText, "%d", contextSwitch);
     snprintf(policyText, sizeof policyText, "%d", memoryPolicy);
+    snprintf(bonusText, sizeof bonusText, "%d", bonus);
     char *schedulerArguments[] = {"scheduler.out", algorithmText, quantumText, switchText,
-                                  policyText, NULL};
+                                  policyText, bonusText, NULL};
     schedulerPid = spawn("./scheduler.out", schedulerArguments);
 
     while (shmget(SHKEY, 4, 0444) == -1) {

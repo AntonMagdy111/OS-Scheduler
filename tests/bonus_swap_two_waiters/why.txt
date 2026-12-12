@@ -1,0 +1,11 @@
+Two waiting processes, one swap-out at a time (Next Fit, q=2, cs=0, bonus 2).
+t=1: P1..P4 (256 bytes, runtime 15) fill memory.
+t=4: P5 (200 bytes, runtime 2) and P6 (150 bytes, runtime 3) arrive and wait, P5 first.
+     P1 has run and has 13 > 2 seconds left -> P1 starts swapping out for P5.
+t=5: P1's write ends, P5 gets 0-199. P1 joins the wait queue behind P6.
+     P6 is now the head. Nothing can be swapped at t=5: P3, P4 and P5 have not run yet.
+t=6: P2 has run (13 > 3 left); freeing 256-511 joins the free 200-255, so P6 fits ->
+     P2 starts swapping out.
+t=7: P2's write ends; P6 gets 200-349 (Next Fit continues after P5's block).
+t=18: P6 finishes. The scan admits P1 (wrap to 0, Next Fit) and then P2 (256-511);
+     both are read back and are Ready at t=19.

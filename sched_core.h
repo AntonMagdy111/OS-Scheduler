@@ -27,6 +27,17 @@ typedef enum {
     ALGO_HPF_AGING = 4 /* Bonus: HPF with priority aging and demotion      */
 } Algorithm;
 
+/* Phase 2 bonus: at most one mechanism per run (RR with memory only). */
+typedef enum {
+    BONUS_NONE = 0,
+    BONUS_COMPACTION = 1, /* relocate blocks when fragmentation blocks a request */
+    BONUS_SWAPPING = 2    /* move a Ready process to disk to admit a waiting one */
+} BonusMechanism;
+
+/* Seconds one swap transfer (memory <-> disk) takes. The disk works in
+ * parallel with the CPU, so a transfer does not occupy the CPU. */
+#define SWAP_TIME 1
+
 /* OS-level callbacks. Any of them may be NULL. */
 typedef struct {
     void (*onStart)(PCB *pcb, void *context);   /* first dispatch: fork it      */
@@ -68,6 +79,17 @@ typedef struct {
     FifoQueue memoryWaitQueue; /* processes waiting for memory, in order  */
     int memoryFreedNow;        /* a block was freed during this second    */
 
+    /* bonus (Phase 2) */
+    BonusMechanism bonus;
+    int fullCompaction;        /* comparison only: classic full compaction */
+    FifoQueue swapOutQueue;    /* transfers to disk in progress, by end time */
+    FifoQueue swapInQueue;     /* transfers from disk in progress           */
+    long compactions;          /* times compaction ran                      */
+    long bytesMoved;           /* reserved bytes relocated by compaction    */
+    long swapOuts;
+    long swapIns;
+    long bytesSwapped;         /* reserved bytes written + read             */
+
     /* all processes that arrived and did not finish yet */
     PCB *liveHead;
     int liveCount;
@@ -90,6 +112,11 @@ int  scheduler_init(Scheduler *scheduler, Algorithm algorithm, int quantum,
  */
 void scheduler_enable_memory(Scheduler *scheduler, MemoryPolicy policy, FILE *memoryLog);
 
+/* Phase 2 bonus: selects compaction or swapping (call after enable_memory).
+ * fullCompaction = 1 only for the comparison against classic compaction. */
+void scheduler_enable_bonus(Scheduler *scheduler, BonusMechanism bonus, int fullCompaction);
+const char *bonus_name(BonusMechanism bonus);
+
 /* Phase 2 fragmentation at this moment (for the report). */
 typedef struct {
     int allocatedBytes;   /* sum of reserved blocks                      */
@@ -98,6 +125,7 @@ typedef struct {
     int internal;         /* sum of (block size - memsize)               */
     int external;         /* freeBytes - largestFreeBlock                */
     int waiting;          /* processes in the memory wait queue          */
+    int swapping;         /* bonus: transfers in progress                */
 } MemoryStats;
 MemoryStats scheduler_memory_stats(const Scheduler *scheduler);
 

@@ -12,7 +12,7 @@
  *  - Writes scheduler.log and scheduler.perf.
  *
  * Usage (normally launched by process_generator.out):
- *   scheduler.out <algorithm 1-4> [quantum] [context_switch] [memory_policy 1-4]
+ *   scheduler.out <algorithm 1-4> [quantum] [context_switch] [memory_policy 1-4] [bonus 0-2]
  */
 #include "headers.h"
 #include "sched_core.h"
@@ -338,15 +338,17 @@ int main(int argc, char *argv[])
     signal(SIGTERM, on_interrupt);
 
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s <algorithm 1-4> [quantum] [context_switch]\n", argv[0]);
+        fprintf(stderr, "Usage: %s <algorithm 1-4> [quantum] [context_switch] [memory_policy 1-4] [bonus 0-2]\n", argv[0]);
         return 1;
     }
     Algorithm algorithm = (Algorithm)atoi(argv[1]);
     int quantum = argc > 2 ? atoi(argv[2]) : 1;
     int contextSwitch = (algorithm == ALGO_RR && argc > 3) ? atoi(argv[3]) : 1;
     int memoryPolicy = (algorithm == ALGO_RR && argc > 4) ? atoi(argv[4]) : MEM_WORST_FIT;
+    int bonus = (algorithm == ALGO_RR && argc > 5) ? atoi(argv[5]) : BONUS_NONE;
     if (algorithm < ALGO_SJF || algorithm > ALGO_HPF_AGING || quantum <= 0 || contextSwitch < 0 ||
-        memoryPolicy < MEM_WORST_FIT || memoryPolicy > MEM_BEST_FIT) {
+        memoryPolicy < MEM_WORST_FIT || memoryPolicy > MEM_BEST_FIT ||
+        bonus < BONUS_NONE || bonus > BONUS_SWAPPING) {
         fprintf(stderr, "scheduler: invalid parameters\n");
         return 1;
     }
@@ -387,13 +389,16 @@ int main(int argc, char *argv[])
         return 1;
     }
     schedulerInitialized = 1;
-    if (algorithm == ALGO_RR)
+    if (algorithm == ALGO_RR) {
         scheduler_enable_memory(&scheduler, (MemoryPolicy)memoryPolicy, memoryLog);
+        scheduler_enable_bonus(&scheduler, (BonusMechanism)bonus, 0);
+    }
 
     printf("Scheduler started: %s", algorithm_name(algorithm));
     if (algorithm == ALGO_RR)
-        printf(" (quantum = %d, context switch = %d, memory = %s)", quantum, contextSwitch,
-               memory_policy_name((MemoryPolicy)memoryPolicy));
+        printf(" (quantum = %d, context switch = %d, memory = %s, bonus = %s)", quantum,
+               contextSwitch, memory_policy_name((MemoryPolicy)memoryPolicy),
+               bonus_name((BonusMechanism)bonus));
     printf("\n");
     fflush(stdout);
 
@@ -441,6 +446,11 @@ int main(int argc, char *argv[])
     }
 
     scheduler_write_perf(&scheduler, stdout);
+    if (scheduler.bonus == BONUS_COMPACTION)
+        printf("Compaction: %ld time(s), %ld bytes moved\n", scheduler.compactions, scheduler.bytesMoved);
+    else if (scheduler.bonus == BONUS_SWAPPING)
+        printf("Swapping: %ld swap-out(s), %ld swap-in(s), %ld bytes transferred\n",
+               scheduler.swapOuts, scheduler.swapIns, scheduler.bytesSwapped);
     printf("Scheduler finished at time %d\n", simulationTime);
 
     release_ipc();
