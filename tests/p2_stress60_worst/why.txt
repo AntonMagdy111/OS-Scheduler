@@ -1,0 +1,1 @@
+60 random processes (seed 42, the same input for all four policies), 60% of them asking 100..256 bytes, RR q=3 cs=1. Long wait queues; checked against an independent simulator.

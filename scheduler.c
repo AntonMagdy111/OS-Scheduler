@@ -12,7 +12,7 @@
  *  - Writes scheduler.log and scheduler.perf.
  *
  * Usage (normally launched by process_generator.out):
- *   scheduler.out <algorithm 1-4> [quantum] [context_switch]
+ *   scheduler.out <algorithm 1-4> [quantum] [context_switch] [memory_policy 1-4]
  */
 #include "headers.h"
 #include "sched_core.h"
@@ -22,6 +22,7 @@ static int schedulerInitialized = 0;
 static int generatorQueueId = -1;
 static int processQueueId = -1;
 static FILE *logFile = NULL;
+static FILE *memoryLog = NULL; /* Phase 2: memory.log (RR only) */
 static int fatalError = 0;
 static volatile sig_atomic_t cleaningUp = 0;
 
@@ -192,6 +193,10 @@ static void release_ipc(void)
         fclose(logFile);
         logFile = NULL;
     }
+    if (memoryLog) {
+        fclose(memoryLog);
+        memoryLog = NULL;
+    }
     destroyClk(false);
 }
 
@@ -316,6 +321,7 @@ static int receive_arrivals(int tick, ArrivalBuffer *buffer)
             pending.arrival = message.arrival;
             pending.runtime = message.runtime;
             pending.priority = message.priority;
+            pending.memsize = message.memsize;
             if (!arrival_buffer_add(buffer, &pending))
                 fatalError = 1;
         } else if (message.mtype == MSG_TICK_END && message.tick >= tick) {
@@ -338,7 +344,9 @@ int main(int argc, char *argv[])
     Algorithm algorithm = (Algorithm)atoi(argv[1]);
     int quantum = argc > 2 ? atoi(argv[2]) : 1;
     int contextSwitch = (algorithm == ALGO_RR && argc > 3) ? atoi(argv[3]) : 1;
-    if (algorithm < ALGO_SJF || algorithm > ALGO_HPF_AGING || quantum <= 0 || contextSwitch < 0) {
+    int memoryPolicy = (algorithm == ALGO_RR && argc > 4) ? atoi(argv[4]) : MEM_WORST_FIT;
+    if (algorithm < ALGO_SJF || algorithm > ALGO_HPF_AGING || quantum <= 0 || contextSwitch < 0 ||
+        memoryPolicy < MEM_WORST_FIT || memoryPolicy > MEM_BEST_FIT) {
         fprintf(stderr, "scheduler: invalid parameters\n");
         return 1;
     }
@@ -362,6 +370,16 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    /* Phase 2: memory.log is created (or truncated) for RR only. */
+    if (algorithm == ALGO_RR) {
+        memoryLog = fopen("memory.log", "w");
+        if (!memoryLog) {
+            perror("scheduler: memory.log");
+            release_ipc();
+            return 1;
+        }
+    }
+
     SchedulerHooks hooks = {on_start, on_resume, on_stop, on_execute, on_finish, NULL};
     if (!scheduler_init(&scheduler, algorithm, quantum, contextSwitch, logFile, &hooks)) {
         fprintf(stderr, "scheduler: out of memory\n");
@@ -369,10 +387,13 @@ int main(int argc, char *argv[])
         return 1;
     }
     schedulerInitialized = 1;
+    if (algorithm == ALGO_RR)
+        scheduler_enable_memory(&scheduler, (MemoryPolicy)memoryPolicy, memoryLog);
 
     printf("Scheduler started: %s", algorithm_name(algorithm));
     if (algorithm == ALGO_RR)
-        printf(" (quantum = %d, context switch = %d)", quantum, contextSwitch);
+        printf(" (quantum = %d, context switch = %d, memory = %s)", quantum, contextSwitch,
+               memory_policy_name((MemoryPolicy)memoryPolicy));
     printf("\n");
     fflush(stdout);
 
@@ -402,6 +423,9 @@ int main(int argc, char *argv[])
         release_ipc();
         return 1;
     }
+
+    if (scheduler.usesMemory && !memory_is_all_free(&scheduler.memory))
+        fprintf(stderr, "scheduler: warning: memory is not one free block of 1024 bytes\n");
 
     FILE *perfFile = fopen("scheduler.perf", "w");
     if (!perfFile) {

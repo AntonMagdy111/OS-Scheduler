@@ -1,0 +1,7 @@
+#id	arrival	runtime	priority	memsize
+1	1	20	5	100
+2	1	1	5	50
+3	1	20	5	100
+4	1	1	5	50
+5	1	20	5	100
+6	12	3	5	50

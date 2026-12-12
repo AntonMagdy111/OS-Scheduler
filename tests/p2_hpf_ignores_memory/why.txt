@@ -1,0 +1,1 @@
+Preemptive HPF with a 5-column input and a resource. memsize is not used and memory.log must not be created.

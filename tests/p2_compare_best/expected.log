@@ -1,0 +1,39 @@
+#At time x process y state arr w total z remain y wait k
+At time 1 process 1 started arr 1 total 8 remain 8 wait 0
+At time 3 process 1 stopped arr 1 total 8 remain 6 wait 0
+At time 4 process 2 started arr 1 total 2 remain 2 wait 3
+At time 6 process 2 finished arr 1 total 2 remain 0 wait 3 TA 5 WTA 2.50
+At time 7 process 3 started arr 1 total 8 remain 8 wait 6
+At time 9 process 3 stopped arr 1 total 8 remain 6 wait 6
+At time 10 process 4 started arr 1 total 3 remain 3 wait 9
+At time 12 process 4 stopped arr 1 total 3 remain 1 wait 9
+At time 13 process 5 started arr 1 total 8 remain 8 wait 12
+At time 15 process 5 stopped arr 1 total 8 remain 6 wait 12
+At time 16 process 1 resumed arr 1 total 8 remain 6 wait 13
+At time 18 process 1 stopped arr 1 total 8 remain 4 wait 13
+At time 19 process 6 started arr 9 total 3 remain 3 wait 10
+At time 21 process 6 stopped arr 9 total 3 remain 1 wait 10
+At time 22 process 7 started arr 9 total 3 remain 3 wait 13
+At time 24 process 7 stopped arr 9 total 3 remain 1 wait 13
+At time 25 process 3 resumed arr 1 total 8 remain 6 wait 22
+At time 27 process 3 stopped arr 1 total 8 remain 4 wait 22
+At time 28 process 4 resumed arr 1 total 3 remain 1 wait 25
+At time 29 process 4 finished arr 1 total 3 remain 0 wait 25 TA 28 WTA 9.33
+At time 30 process 5 resumed arr 1 total 8 remain 6 wait 27
+At time 32 process 5 stopped arr 1 total 8 remain 4 wait 27
+At time 33 process 1 resumed arr 1 total 8 remain 4 wait 28
+At time 35 process 1 stopped arr 1 total 8 remain 2 wait 28
+At time 36 process 6 resumed arr 9 total 3 remain 1 wait 25
+At time 37 process 6 finished arr 9 total 3 remain 0 wait 25 TA 28 WTA 9.33
+At time 38 process 7 resumed arr 9 total 3 remain 1 wait 27
+At time 39 process 7 finished arr 9 total 3 remain 0 wait 27 TA 30 WTA 10.00
+At time 40 process 3 resumed arr 1 total 8 remain 4 wait 35
+At time 42 process 3 stopped arr 1 total 8 remain 2 wait 35
+At time 43 process 5 resumed arr 1 total 8 remain 4 wait 38
+At time 45 process 5 stopped arr 1 total 8 remain 2 wait 38
+At time 46 process 1 resumed arr 1 total 8 remain 2 wait 39
+At time 48 process 1 finished arr 1 total 8 remain 0 wait 39 TA 47 WTA 5.88
+At time 49 process 3 resumed arr 1 total 8 remain 2 wait 42
+At time 51 process 3 finished arr 1 total 8 remain 0 wait 42 TA 50 WTA 6.25
+At time 52 process 5 resumed arr 1 total 8 remain 2 wait 45
+At time 54 process 5 finished arr 1 total 8 remain 0 wait 45 TA 53 WTA 6.62

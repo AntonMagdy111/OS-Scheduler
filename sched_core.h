@@ -15,6 +15,7 @@
 #include <stdio.h>
 
 #include "data_structures.h"
+#include "memory.h"
 #include "pcb.h"
 #include "process_info.h"
 #include "resource.h"
@@ -60,6 +61,13 @@ typedef struct {
 
     ResourceTable resources;
 
+    /* memory (Phase 2, RR only) */
+    int usesMemory;            /* 1 after scheduler_enable_memory()       */
+    MemoryManager memory;
+    FILE *memoryLog;           /* memory.log                              */
+    FifoQueue memoryWaitQueue; /* processes waiting for memory, in order  */
+    int memoryFreedNow;        /* a block was freed during this second    */
+
     /* all processes that arrived and did not finish yet */
     PCB *liveHead;
     int liveCount;
@@ -76,10 +84,27 @@ typedef struct {
 int  scheduler_init(Scheduler *scheduler, Algorithm algorithm, int quantum,
                     int contextSwitchTime, FILE *logFile, const SchedulerHooks *hooks);
 
+/*
+ * Phase 2: turns on memory management with the given policy (RR only).
+ * Call it right after scheduler_init(). memoryLog receives memory.log lines.
+ */
+void scheduler_enable_memory(Scheduler *scheduler, MemoryPolicy policy, FILE *memoryLog);
+
+/* Phase 2 fragmentation at this moment (for the report). */
+typedef struct {
+    int allocatedBytes;   /* sum of reserved blocks                      */
+    int freeBytes;
+    int largestFreeBlock;
+    int internal;         /* sum of (block size - memsize)               */
+    int external;         /* freeBytes - largestFreeBlock                */
+    int waiting;          /* processes in the memory wait queue          */
+} MemoryStats;
+MemoryStats scheduler_memory_stats(const Scheduler *scheduler);
+
 /* Simulates clock second `now` with the given arrivals (any order). */
 void scheduler_tick(Scheduler *scheduler, int now, const ProcessInfo *arrivals, int arrivalCount);
 
-/* Non-zero when no arrived process is still alive. */
+/* Non-zero when no arrived process is still alive (waiting for memory counts as alive). */
 int  scheduler_is_idle(const Scheduler *scheduler);
 
 void scheduler_write_perf(const Scheduler *scheduler, FILE *out);

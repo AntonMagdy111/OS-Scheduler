@@ -135,8 +135,11 @@ int load_processes(const char *path, ProcessInfo **outList)
 
         ProcessInfo info;
         memset(&info, 0, sizeof info);
-        if (sscanf(line, "%d %d %d %d", &info.id, &info.arrival,
-                   &info.runtime, &info.priority) != 4) {
+        /* Phase 2 adds a 5th column, memsize. Phase 1 files have 4 columns;
+         * they still work for SJF and HPF, which do not use memory. */
+        int fields = sscanf(line, "%d %d %d %d %d", &info.id, &info.arrival,
+                            &info.runtime, &info.priority, &info.memsize);
+        if (fields != 4 && fields != 5) {
             fprintf(stderr, "processes: skipping malformed line: %s", line);
             free(line);
             continue;
@@ -144,9 +147,10 @@ int load_processes(const char *path, ProcessInfo **outList)
         free(line);
 
         if (info.id < 0 || info.arrival < 1 || info.runtime <= 0 ||
-            info.priority < 0 || info.priority > 10) {
+            info.priority < 0 || info.priority > 10 ||
+            (fields == 5 && (info.memsize < 1 || info.memsize > 256))) {
             fprintf(stderr,
-                    "processes: skipping invalid process %d (need id>=0, arrival>=1, runtime>=1, 0<=priority<=10)\n",
+                    "processes: skipping invalid process %d (need id>=0, arrival>=1, runtime>=1, 0<=priority<=10, 1<=memsize<=256)\n",
                     info.id);
             continue;
         }
@@ -305,4 +309,16 @@ int load_resources(const char *path, ProcessInfo *list, int count)
     for (int i = 0; i < count; i++)
         normalize_resource_requests(&list[i]);
     return accepted;
+}
+
+int check_memory_sizes(const ProcessInfo *list, int count)
+{
+    int ok = 1;
+    for (int i = 0; i < count; i++)
+        if (list[i].memsize < 1 || list[i].memsize > 256) {
+            fprintf(stderr, "processes: process %d has no memsize (5th column, 1..256); "
+                            "Round Robin needs it\n", list[i].id);
+            ok = 0;
+        }
+    return ok;
 }

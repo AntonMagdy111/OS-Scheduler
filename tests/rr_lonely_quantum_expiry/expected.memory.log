@@ -1,0 +1,4 @@
+At time 1 allocated 61 bytes for process 1 from 0 to 60
+At time 10 allocated 142 bytes for process 2 from 61 to 202
+At time 14 freed 142 bytes from process 2 from 61 to 202
+At time 26 freed 61 bytes from process 1 from 0 to 60

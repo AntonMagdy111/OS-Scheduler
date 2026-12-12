@@ -1,0 +1,8 @@
+Buddy, q=2, cs=1.
+t=1: P1 64 -> 0..63 (1024 split into 512, 256, 128, 64). P2 64 -> 64..127. P3 64 -> splits the free 128 at 128: 128..191.
+P2 frees 64..127: its buddy 0..63 is in use, no merge.
+P3 frees 128..191: its buddy 192..255 is free -> merge to 128..255; that block's buddy 0..127 is not free as a whole -> stop.
+Now 64..127 and 128..255 are free and adjacent but NOT buddies, so they stay separate.
+t=10: P4 128 -> 128..255. P5 1 byte -> a 1-byte block (no minimum size): 64..127 is split down to 64..64.
+t=11: P6 3 bytes -> 4-byte block 68..71. P7 192 -> 256-byte block 256..511.
+At the end every block merges back into 0..1023.

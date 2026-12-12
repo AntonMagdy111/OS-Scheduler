@@ -1,0 +1,2 @@
+SJF with a 5-column input. memsize is read but not used: five 256-byte processes (1280 bytes) all run as in Phase 1,
+and memory.log must not be created.

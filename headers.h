@@ -48,6 +48,7 @@ typedef struct {
     int arrival;     /* MSG_ARRIVAL: arrival time                     */
     int runtime;     /* MSG_ARRIVAL: runtime                          */
     int priority;    /* MSG_ARRIVAL: original priority                */
+    int memsize;     /* MSG_ARRIVAL: requested memory (Phase 2)       */
     int captureTime; /* MSG_RESOURCE: capture executed time           */
     int releaseTime; /* MSG_RESOURCE: release executed time           */
     int moreChunks;  /* MSG_RESOURCE: 1 if resource name continues    */

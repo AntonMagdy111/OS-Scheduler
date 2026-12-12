@@ -197,6 +197,8 @@ static PCB *create_pcb(Scheduler *s, const ProcessInfo *info)
     pcb->arrivalTime = info->arrival;
     pcb->runtime = info->runtime;
     pcb->originalPriority = info->priority;
+    pcb->memsize = info->memsize;
+    pcb->memoryStart = -1;
     pcb->inheritedPriority = NO_INHERITED_PRIORITY;
     pcb->heapIndex = -1;
     pcb->systemPid = -1;
@@ -340,6 +342,71 @@ static void record_finish_statistics(Scheduler *s, const PCB *pcb, int now)
         s->lastFinishTime = now;
 }
 
+/* ------------------------------------------------------------------ */
+/*                       Memory (Phase 2, RR only)                     */
+/* ------------------------------------------------------------------ */
+
+/* Tries to give `pcb` its memory. Logs and returns 1 on success. */
+static int try_allocate_memory(Scheduler *s, PCB *pcb, int now)
+{
+    int start, blockSize;
+    if (!memory_allocate(&s->memory, pcb->memsize, &start, &blockSize))
+        return 0;
+    pcb->memoryStart = start;
+    pcb->memoryBlockSize = blockSize;
+    if (s->memoryLog) {
+        fprintf(s->memoryLog, "At time %d allocated %d bytes for process %d from %d to %d\n",
+                now, pcb->memsize, pcb->id, start, start + blockSize - 1);
+        fflush(s->memoryLog);
+    }
+    return 1;
+}
+
+/* Returns a finished process's block (merging holes / buddies) and logs it. */
+static void free_process_memory(Scheduler *s, PCB *pcb, int now)
+{
+    if (pcb->memoryStart < 0)
+        return;
+    memory_free(&s->memory, pcb->memoryStart, pcb->memoryBlockSize);
+    if (s->memoryLog) {
+        fprintf(s->memoryLog, "At time %d freed %d bytes from process %d from %d to %d\n",
+                now, pcb->memsize, pcb->id, pcb->memoryStart,
+                pcb->memoryStart + pcb->memoryBlockSize - 1);
+        fflush(s->memoryLog);
+    }
+    pcb->memoryStart = -1;
+    s->memoryFreedNow = 1;
+}
+
+/*
+ * Step 2 of a second: after memory was freed, scan the wait queue once from
+ * its head. Each process that now fits is admitted (Ready queue) before the
+ * next one is tried; a process that still does not fit keeps its place.
+ * Popping every entry once and pushing the failures back keeps their order.
+ */
+static void scan_memory_wait_queue(Scheduler *s, int now)
+{
+    int waiting = s->memoryWaitQueue.size;
+    for (int i = 0; i < waiting; i++) {
+        PCB *pcb = fifo_pop(&s->memoryWaitQueue);
+        if (try_allocate_memory(s, pcb, now))
+            make_ready(s, pcb, now);
+        else
+            fifo_push(&s->memoryWaitQueue, pcb);
+    }
+}
+
+/* Step 3 for one new arrival: allocate directly, or join the wait queue. */
+static void admit_arrival(Scheduler *s, PCB *pcb, int now)
+{
+    if (!s->usesMemory || try_allocate_memory(s, pcb, now)) {
+        make_ready(s, pcb, now);
+    } else {
+        pcb->state = STATE_WAITING_MEMORY; /* not forked, not Ready */
+        fifo_push(&s->memoryWaitQueue, pcb);
+    }
+}
+
 static void finish_running(Scheduler *s, int now)
 {
     PCB *pcb = s->running;
@@ -349,6 +416,7 @@ static void finish_running(Scheduler *s, int now)
     call_hook(s->hooks.onFinish, pcb, s->hooks.context); /* wait for process termination notice first */
     log_event(s, pcb, "finished", now);
     record_finish_statistics(s, pcb, now);
+    free_process_memory(s, pcb, now); /* Phase 2: memory is freed at termination */
     s->running = NULL;
     s->cpuReleasedAt = now;
     delete_pcb(s, pcb);
@@ -446,11 +514,19 @@ void scheduler_tick(Scheduler *s, int now, const ProcessInfo *arrivals, int arri
 {
     s->currentTime = now;
 
-    /* 1. running process's own events (release, capture, finish) */
+    /* 1. running process's own events (release, capture, finish).
+     *    Phase 2: a finishing process frees its memory here. */
+    s->memoryFreedNow = 0;
     if (s->running)
         advance_running(s, now);
 
-    /* 2. arrivals, in ID order */
+    /* 1b. Phase 2: if memory was freed, scan the memory wait queue once.
+     *     Admitted processes join the Ready queue before this second's
+     *     arrivals and before a process preempted at this second. */
+    if (s->usesMemory && s->memoryFreedNow)
+        scan_memory_wait_queue(s, now);
+
+    /* 2. arrivals, in ID order (Phase 2: each tries to get memory) */
     if (arrivalCount > 0) {
         const ProcessInfo **order = malloc(arrivalCount * sizeof(ProcessInfo *));
         if (order) {
@@ -460,7 +536,7 @@ void scheduler_tick(Scheduler *s, int now, const ProcessInfo *arrivals, int arri
             for (int i = 0; i < arrivalCount; i++) {
                 PCB *pcb = create_pcb(s, order[i]);
                 if (pcb)
-                    make_ready(s, pcb, now);
+                    admit_arrival(s, pcb, now);
             }
             free(order);
         }
@@ -496,6 +572,31 @@ void scheduler_tick(Scheduler *s, int now, const ProcessInfo *arrivals, int arri
 
     /* 3c. choose the next process if the CPU is free */
     choose_next(s, now);
+}
+
+void scheduler_enable_memory(Scheduler *s, MemoryPolicy policy, FILE *memoryLog)
+{
+    s->usesMemory = 1;
+    s->memoryLog = memoryLog;
+    memory_init(&s->memory, policy);
+    fifo_init(&s->memoryWaitQueue);
+}
+
+MemoryStats scheduler_memory_stats(const Scheduler *s)
+{
+    MemoryStats stats = {0, 0, 0, 0, 0, 0};
+    if (!s->usesMemory)
+        return stats;
+    for (const PCB *pcb = s->liveHead; pcb; pcb = pcb->nextLive)
+        if (pcb->memoryStart >= 0) {
+            stats.allocatedBytes += pcb->memoryBlockSize;
+            stats.internal += pcb->memoryBlockSize - pcb->memsize;
+        }
+    stats.freeBytes = memory_free_bytes(&s->memory);
+    stats.largestFreeBlock = memory_largest_free_block(&s->memory);
+    stats.external = stats.freeBytes - stats.largestFreeBlock;
+    stats.waiting = s->memoryWaitQueue.size;
+    return stats;
 }
 
 int scheduler_is_idle(const Scheduler *s)

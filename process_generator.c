@@ -6,7 +6,8 @@
  * clears all IPC resources cleanly without affecting external processes.
  *
  * Usage:
- *   process_generator.out [processes.txt] [resources.txt] [algorithm] [quantum] [context_switch]
+ *   process_generator.out [processes.txt] [resources.txt] [algorithm] [quantum] [context_switch] [memory_policy]
+ *   memory_policy (RR only): 1 = Worst Fit, 2 = Next Fit, 3 = Buddy, 4 = Best Fit
  * Missing algorithm parameters are asked interactively.
  */
 #include "headers.h"
@@ -193,6 +194,7 @@ static int send_process(int tick, const ProcessInfo *p)
     message.arrival = p->arrival;
     message.runtime = p->runtime;
     message.priority = p->priority;
+    message.memsize = p->memsize; /* Phase 2: sent for every algorithm */
     return send_message(&message);
 }
 
@@ -215,12 +217,15 @@ int main(int argc, char *argv[])
     printf("Loaded %d processes from %s\n", processCount, processesPath);
 
     /* 2. Ask for the scheduling algorithm and its parameters */
-    int algorithm, quantum = 1, contextSwitch = 1;
+    int algorithm, quantum = 1, contextSwitch = 1, memoryPolicy = 0;
     if (argc > 3) {
         algorithm = atoi(argv[3]);
         quantum = argc > 4 ? atoi(argv[4]) : 1;
         contextSwitch = argc > 5 ? atoi(argv[5]) : 1;
-        if (algorithm < 1 || algorithm > 4 || quantum <= 0 || contextSwitch < 0) {
+        if (algorithm == 2 && argc > 6)
+            memoryPolicy = atoi(argv[6]);
+        if (algorithm < 1 || algorithm > 4 || quantum <= 0 || contextSwitch < 0 ||
+            (algorithm == 2 && argc > 6 && (memoryPolicy < 1 || memoryPolicy > 4))) {
             fprintf(stderr, "Invalid algorithm parameters\n");
             free_processes(processes, processCount);
             return 1;
@@ -236,6 +241,20 @@ int main(int argc, char *argv[])
             quantum = read_int("Quantum: ", REQUIRED, 1, 1000000);
             contextSwitch = read_int("Context switch time [1]: ", 1, 0, 1000000);
         }
+    }
+    /* Phase 2: RR asks for the memory policy after the quantum and the
+     * context-switch time. SJF and HPF do not use memory. */
+    if (algorithm == 2 && memoryPolicy == 0) {
+        printf("Memory policy:\n"
+               "  1. Worst Fit\n"
+               "  2. Next Fit\n"
+               "  3. Buddy\n"
+               "  4. Best Fit\n");
+        memoryPolicy = read_int("Memory policy: ", REQUIRED, 1, 4);
+    }
+    if (algorithm == 2 && !check_memory_sizes(processes, processCount)) {
+        free_processes(processes, processCount);
+        return 1;
     }
     if (algorithm != 2)
         contextSwitch = 1; /* fixed at 1 second for SJF and HPF */
@@ -254,11 +273,13 @@ int main(int argc, char *argv[])
     char *clockArguments[] = {"clk.out", NULL};
     clockPid = spawn("./clk.out", clockArguments);
 
-    char algorithmText[16], quantumText[16], switchText[16];
+    char algorithmText[16], quantumText[16], switchText[16], policyText[16];
     snprintf(algorithmText, sizeof algorithmText, "%d", algorithm);
     snprintf(quantumText, sizeof quantumText, "%d", quantum);
     snprintf(switchText, sizeof switchText, "%d", contextSwitch);
-    char *schedulerArguments[] = {"scheduler.out", algorithmText, quantumText, switchText, NULL};
+    snprintf(policyText, sizeof policyText, "%d", memoryPolicy);
+    char *schedulerArguments[] = {"scheduler.out", algorithmText, quantumText, switchText,
+                                  policyText, NULL};
     schedulerPid = spawn("./scheduler.out", schedulerArguments);
 
     while (shmget(SHKEY, 4, 0444) == -1) {
@@ -321,7 +342,8 @@ int main(int argc, char *argv[])
         clearResources(1);
     }
 
-    printf("Simulation finished. Output: scheduler.log, scheduler.perf\n");
+    printf("Simulation finished. Output: scheduler.log, scheduler.perf%s\n",
+           algorithm == 2 ? ", memory.log" : "");
     clearResources(0);
     return 0;
 }

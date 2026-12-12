@@ -1,0 +1,4 @@
+Best Fit tie, q=2, cs=1.
+t=1: P1 0..99, P2 100..149, P3 150..249, P4 250..299, P5 300..399; 624 bytes free at 400.
+P2 and P4 finish early, leaving two 50-byte holes, at 100 and at 250.
+t=12: P6 (50) fits both equally well; Best Fit takes the lowest address, 100..149.

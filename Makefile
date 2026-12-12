@@ -1,4 +1,4 @@
-CORE = sched_core.c data_structures.c resource.c input.c
+CORE = sched_core.c data_structures.c resource.c input.c memory.c
 CFLAGS = -std=gnu17
 
 build:
@@ -10,7 +10,7 @@ build:
 	gcc $(CFLAGS) sim.c $(CORE) -o sim.out -lm
 
 clean:
-	rm -f *.out scheduler.log scheduler.perf
+	rm -f *.out scheduler.log scheduler.perf memory.log
 
 all: clean build
 

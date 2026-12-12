@@ -3,3 +3,4 @@
 *.pdb
 scheduler.log
 scheduler.perf
+memory.log

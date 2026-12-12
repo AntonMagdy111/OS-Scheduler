@@ -1,4 +1,4 @@
-#id	arrival	runtime	priority
-1	1	4	8
-2	2	2	2
-3	5	2	4
+#id	arrival	runtime	priority	memsize
+1	1	4	8	146
+2	2	2	2	219
+3	5	2	4	189

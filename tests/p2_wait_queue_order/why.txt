@@ -1,0 +1,6 @@
+Worst Fit, q=2, cs=1. Memory is full except 56 bytes at 968 after t=1.
+t=2: P5 (256) and P6 (100) do not fit and wait, in order P5, P6.
+t=3: P7 (40) allocates directly at 968 although P5 and P6 are waiting (new arrivals bypass the queue).
+t=17: P1 finishes and frees 0..199. The queue is scanned once: P5 still does not fit and keeps its place; P6 fits at 0..99.
+Then P8 arrives in the same second and gets 100..199: the queue is served before new arrivals, and P6 is put on the Ready queue before P8.
+t=38: P2 frees 200..455, which joins the hole 100..199 that P8 left at t=35. The scan now finds 356 free bytes at 100, and P5 (256) is admitted.

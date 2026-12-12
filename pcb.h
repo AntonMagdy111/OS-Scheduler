@@ -11,6 +11,7 @@ typedef enum {
     STATE_READY,    /* arrived, waiting for the CPU            */
     STATE_RUNNING,  /* currently on the CPU                    */
     STATE_BLOCKED,  /* waiting for a resource held by another  */
+    STATE_WAITING_MEMORY, /* arrived, no memory yet (Phase 2, RR) */
     STATE_FINISHED  /* done (PCB is about to be deleted)       */
 } ProcessState;
 
@@ -29,6 +30,11 @@ typedef struct PCB {
     int arrivalTime;
     int runtime;
     int originalPriority;
+    int memsize;           /* Phase 2: requested bytes                  */
+
+    /* ---- memory (Phase 2, RR only) ---- */
+    int memoryStart;       /* first byte of the block, -1 if none        */
+    int memoryBlockSize;   /* bytes reserved (Buddy rounds up)           */
 
     /* ---- dynamic state ---- */
     ProcessState state;
@@ -49,7 +55,7 @@ typedef struct PCB {
 
     /* ---- container bookkeeping ---- */
     int heapIndex;              /* position in the ready heap, -1 if none */
-    struct PCB *nextInQueue;    /* RR ready FIFO link                     */
+    struct PCB *nextInQueue;    /* RR ready FIFO / memory wait queue link */
     struct PCB *nextWaiter;     /* resource waiters list link             */
     struct PCB *prevLive;       /* list of all live PCBs                  */
     struct PCB *nextLive;

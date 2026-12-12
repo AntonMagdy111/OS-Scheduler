@@ -23,6 +23,7 @@ typedef struct {
     int arrival;
     int runtime;
     int priority;
+    int memsize;     /* Phase 2: bytes requested (1..256), 0 if the column is missing */
     int resourceCount;
     int resourceCapacity;
     ResourceRequest *resources;
@@ -41,7 +42,7 @@ void free_process_resources(ProcessInfo *process);
 void free_processes(ProcessInfo *list, int count);
 
 /*
- * Reads processes.txt. Allocates *outList (caller frees via free_processes).
+ * Reads processes.txt (4 columns, or 5 with memsize). Allocates *outList (caller frees via free_processes).
  * Returns the number of processes, or -1 if the file cannot be opened.
  * The list is sorted by (arrival, id).
  */
@@ -58,5 +59,11 @@ int load_resources(const char *path, ProcessInfo *list, int count);
  * violate the rules (1 <= capture < release <= runtime, no overlapping).
  */
 void normalize_resource_requests(ProcessInfo *process);
+
+/*
+ * Phase 2: Round Robin needs a memsize (1..256) for every process.
+ * Prints the offending processes and returns 0 if any is missing.
+ */
+int check_memory_sizes(const ProcessInfo *list, int count);
 
 #endif

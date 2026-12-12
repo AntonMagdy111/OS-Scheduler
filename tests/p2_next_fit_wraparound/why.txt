@@ -1,0 +1,6 @@
+Next Fit, q=2, cs=1.
+t=1: P1 0..99, P2 100..199; the next search starts at 200.
+t=6: P2 frees 100..199, which merges with the free 200..1023 into one hole starting at 100, BEFORE the pointer 200.
+t=7: P3 (50): no hole starts at or after 200, so the search wraps and examines the hole at 100 with its full size: P3 gets 100..149, not 200..249.
+t=8,9: P4, P5, P6 (256 each) and P7 (106) fill memory up to 1023; P7 ends at 1023, so the next search starts at 0 (1024 wraps to 0).
+t=10: P8 (40) does not fit and waits until the first free.

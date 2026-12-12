@@ -1,0 +1,5 @@
+Same input and RR settings (q=2, cs=1) for all four policies; only the memory policy changes.
+At t=9 the holes are 230@100 and 188@836 (Buddy: different blocks).
+P6 (150): Worst Fit takes the 230 hole at 100; Best Fit and Next Fit take 188 at 836.
+P7 (190): Best/Next take 100; under Worst Fit no hole is big enough, so P7 waits until P4 frees 256 bytes at t=26.
+Buddy rounds 100 to 128, 230 and 150 to 256; P7 (190 -> 256) waits until t=26.

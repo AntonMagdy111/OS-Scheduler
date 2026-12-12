@@ -1,8 +1,9 @@
 #!/bin/bash
 # Regression tests: runs test cases in tests/<case>/ and compares the output
-# with expected.log / expected.perf.
-#   bash tests/run_tests.sh                    -> fast, all 54 cases via sim.out
-#   bash tests/run_tests.sh --ipc              -> full Linux IPC on all 54 cases
+# with expected.log / expected.perf, and (Phase 2, RR) expected.memory.log.
+# params: <algorithm> <quantum> <context_switch> [memory_policy]
+#   bash tests/run_tests.sh                    -> fast, all cases via sim.out
+#   bash tests/run_tests.sh --ipc              -> full Linux IPC on all cases
 #   bash tests/run_tests.sh --ipc --quick      -> full Linux IPC on 6 core cases
 #   bash tests/run_tests.sh --ipc <case1> ...  -> full Linux IPC on named cases
 cd "$(dirname "$0")/.." || exit 1
@@ -15,7 +16,7 @@ fi
 
 cases=()
 if [ "$1" == "--quick" ]; then
-    cases=(single_process_a3 sjf_example rr_example hpf_output_example hpf_inheritance_example hpf_many_and_long_resources)
+    cases=(single_process_a3 sjf_example rr_example hpf_output_example hpf_inheritance_example p2_doc_example_buddy p2_wait_queue_order p2_sjf_ignores_memory)
 elif [ "$#" -gt 0 ]; then
     cases=("$@")
 else
@@ -36,31 +37,33 @@ for name in "${cases[@]}"; do
         continue
     fi
     if [ -f "$dir/params" ]; then
-        read -r algorithm quantum switch < "$dir/params"
+        read -r algorithm quantum switch policy < "$dir/params"
     elif [ -f "$dir/args" ]; then
-        read -r algorithm quantum switch < "$dir/args"
+        read -r algorithm quantum switch policy < "$dir/args"
     else
         continue
     fi
     [ -z "$quantum" ] && quantum=1
     [ -z "$switch" ] && switch=1
+    [ -z "$policy" ] && policy=1
 
     # Remove stale outputs before running so a failed run can never match old files.
-    rm -f /tmp/scheduler_test.log /tmp/scheduler_test.perf
+    rm -f /tmp/scheduler_test.log /tmp/scheduler_test.perf /tmp/scheduler_test.memory.log
     if [ "$mode" == "ipc" ]; then
-        rm -f scheduler.log scheduler.perf
+        rm -f scheduler.log scheduler.perf memory.log
     fi
 
     if [ "$mode" == "sim" ]; then
-        ./sim.out "$dir/processes.txt" "$dir/resources.txt" "$algorithm" "$quantum" "$switch" \
-            /tmp/scheduler_test.log /tmp/scheduler_test.perf
+        timeout 60 ./sim.out "$dir/processes.txt" "$dir/resources.txt" "$algorithm" "$quantum" "$switch" "$policy" \
+            /tmp/scheduler_test.log /tmp/scheduler_test.perf /tmp/scheduler_test.memory.log
         rc=$?
     else
         ./process_generator.out "$dir/processes.txt" "$dir/resources.txt" \
-            "$algorithm" "$quantum" "$switch" > /dev/null
+            "$algorithm" "$quantum" "$switch" "$policy" > /dev/null
         rc=$?
         if [ -f scheduler.log ]; then cp scheduler.log /tmp/scheduler_test.log; fi
         if [ -f scheduler.perf ]; then cp scheduler.perf /tmp/scheduler_test.perf; fi
+        if [ -f memory.log ]; then cp memory.log /tmp/scheduler_test.memory.log; fi
     fi
 
     if [ "$rc" -ne 0 ]; then
@@ -71,6 +74,19 @@ for name in "${cases[@]}"; do
 
     if [ ! -f /tmp/scheduler_test.log ] || [ ! -f /tmp/scheduler_test.perf ]; then
         echo "FAIL  $name (missing output files)"
+        failed=$((failed + 1))
+        continue
+    fi
+
+    # Phase 2: memory.log exists for RR only, and must match when expected.
+    if [ "$algorithm" != "2" ] && [ -f /tmp/scheduler_test.memory.log ]; then
+        echo "FAIL  $name (memory.log created for a non-RR algorithm)"
+        failed=$((failed + 1))
+        continue
+    fi
+    if [ -f "$dir/expected.memory.log" ] && ! cmp -s "$dir/expected.memory.log" /tmp/scheduler_test.memory.log; then
+        echo "FAIL  $name (memory.log differs)"
+        diff "$dir/expected.memory.log" /tmp/scheduler_test.memory.log | head -10
         failed=$((failed + 1))
         continue
     fi

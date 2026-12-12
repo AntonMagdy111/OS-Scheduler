@@ -1,1 +1,4 @@
-100 processes, quantum 2
+100 processes, quantum 2, Best Fit, memsize 1..256.
+The sizes are large enough that up to 82 processes wait for memory at the same time,
+so the run exercises the memory wait queue under load. Expected outputs were
+produced by sim.out and match an independent simulator.
