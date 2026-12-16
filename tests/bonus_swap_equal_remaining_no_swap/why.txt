@@ -1,0 +1,7 @@
+Strict '>' remaining-time boundary in Swapping (Best Fit, q=2, cs=0, bonus=2).
+t=1: P1 (256, run 6), P2 (256, run 6), P3 (256, run 9), P4 (256, run 6) fill all 1024B.
+t=1..3: P1 runs (4s left, unprotected). t=3..5: P2 runs (4s left, unprotected).
+t=4: P5 (200B, run 4) arrives and waits. P2 is on CPU; only P1 is unprotected in Ready,
+     with remaining=4 == P5's remaining=4 -> 4 <= 4, so NO swap occurs at t=4 or t=5!
+t=5..7: P3 runs (9-2 = 7s left). At t=7 P3 returns to Ready unprotected with 7 > 4s left,
+     so P3 is immediately chosen to swap out at t=7..8, admitting P5 at t=8.

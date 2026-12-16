@@ -1,0 +1,5 @@
+Boundary sizes MIN_PROCESS_MEMORY=1 and MAX_PROCESS_MEMORY=256 (Best Fit, q=1, cs=0).
+t=1: P1..P3 (256B each -> 0..767), P4 (255B -> 768..1022), P5 (1B -> 1023..1023) fill all 1024 bytes.
+t=2: P6 (1B) arrives while memory has 0 free bytes -> joins memoryWaitQueue.
+When P5 (runtime 1) finishes at t=6, freeing byte 1023..1023 admits waiting P6 at 1023..1023.
+Verifies inclusive single-byte logging 'from 1023 to 1023' and full coalescing back to 0..1023.

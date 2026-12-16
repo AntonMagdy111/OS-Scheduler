@@ -1,0 +1,10 @@
+Next Fit + Bonus Compaction interaction (Next Fit, q=1, cs=0, bonus=1).
+t=1: P1 (150 -> 0..149), P2 (15 -> 150..164), P3 (150 -> 165..314), P4 (250 -> 315..564),
+     P5 (250 -> 565..814), P6 (209 -> 815..1023). Memory is 100% full; nextFitStart wraps to 0.
+P1 (run 1) and P3 (run 1) finish early, leaving holes 0..149 (150B) and 165..314 (150B).
+t=5: P7 (50B) arrives -> Next Fit allocates 0..49 and moves nextFitStart to 50.
+     Free holes are now 50..149 (100B) and 165..314 (150B) = 250B total.
+t=6: P8 (220B) arrives -> neither hole fits, total free 250 >= 220 -> compaction!
+     Cheapest plan slides P2 (15B) from 150..164 down to 50..64, merging the hole to 65..314 (250B).
+     Next Fit searches from nextFitStart=50, finds 65..314 (start 65 >= 50), allocates 65..284,
+     and advances nextFitStart to 285.

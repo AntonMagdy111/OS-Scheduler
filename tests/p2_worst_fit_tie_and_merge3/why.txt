@@ -1,0 +1,10 @@
+Worst Fit tie-breaking + 3-way hole coalescing (q=2, cs=1, policy=1 Worst Fit).
+t=1: P1 (200) -> 0..199, P2 (200) -> 200..399, P3 (200) -> 400..599, P4 (256) -> 600..855, P5 (168) -> 856..1023.
+     All 1024 bytes are allocated.
+P1 (runtime 1) and P3 (runtime 1) finish early, leaving TWO equal largest holes of 200 bytes:
+     0..199 and 400..599.
+t=8: P6 (100) arrives -> Worst Fit tie between 200@0 and 200@400 picks lowest address 0..99,
+     leaving 100..199 (100B) and 400..599 (200B).
+t=9: P7 (256) arrives -> largest hole is 200 < 256, so P7 waits in memoryWaitQueue.
+When P2 (runtime 3, holding 200..399) finishes, freeing 200..399 coalesces BOTH left (100..199)
+and right (400..599) into one 500-byte hole 100..599 (3-way merge), admitting waiting P7 at 100..355.

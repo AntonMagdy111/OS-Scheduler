@@ -1,0 +1,9 @@
+Multi-block slide where address order != PID order (Worst Fit, q=1, cs=0, bonus=1).
+t=1: P1 (100 -> 0..99, run 1), P2 (20 -> 100..119, run 6), P3 (80 -> 120..199, run 1),
+     P4 (25 -> 200..224, run 6), P5 (80 -> 225..304, run 1), P6 (256 -> 305..560, run 6),
+     P7 (256 -> 561..816, run 6), P8 (207 -> 817..1023, run 6).
+P1, P3, P5 finish early, leaving holes 0..99 (100B), 120..199 (80B), 225..304 (80B).
+t=7: P9 (30B) arrives -> Worst Fit puts P9 at 0..29 (leaving 30..99 = 70B).
+     Now P9 (PID 9) sits at address 0, while P2 (PID 2) sits at 100 and P4 (PID 4) sits at 200.
+t=8: P10 (230B) arrives -> total free is 70 + 80 + 80 = 230B -> compaction!
+     Both P2 (20B) and P4 (25B) slide down (100->30 and 200->50), logging moves in ascending PID order (P2 then P4).

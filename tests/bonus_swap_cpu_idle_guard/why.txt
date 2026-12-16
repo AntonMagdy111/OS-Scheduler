@@ -1,0 +1,12 @@
+Exercises the CPU-idle safety guard (!running && !switching && readyQueue.size < 2)
+in consider_swap_out (Buddy, q=1, cs=0, bonus=2).
+At t=11:
+  - Step 1: running P7 finishes and frees 0..255 (running becomes NULL, switching is 0).
+  - Step 1a: P6 (256B, 24s left) finishes its disk write ("swapped out") and frees 512..767.
+  - Step 1b: swapped-out P5 (128B) allocates 0..127 and enters swapInQueue (reading until t=12);
+             then P6 joins memoryWaitQueue behind the scan (so P6 waits for memory with 24s left).
+  - At Step 2b, ONLY P3 (256B at 256..511, 28s left > 24s, unprotected) is in readyQueue
+    (readyQueue.size == 1, while P5 is still in swapInQueue).
+  - Every victim condition holds for P3 except readyQueue.size == 1 with running == NULL and
+    switching == 0: swapping out P3 at t=11 would leave the CPU idle during t=11..12.
+    The guard blocks the swap at t=11 so P3 runs t=11..12.

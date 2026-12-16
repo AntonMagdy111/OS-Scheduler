@@ -1,0 +1,3 @@
+Preemptive HPF with Priority Inheritance (algorithm 3) ignores memoryPolicy=3 and bonus=2 (Swapping):
+Six 256-byte processes (1536 bytes > 1024) contend on resource R1 without waiting for RAM,
+and memory.log must NOT be created.

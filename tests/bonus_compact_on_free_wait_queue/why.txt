@@ -1,0 +1,11 @@
+Compaction triggered during scan_memory_wait_queue on process finish + same-second arrival
+(Best Fit, q=2, cs=1, bonus=1).
+t=1: P1 (120 -> 0..119, run 2), P2 (20 -> 120..139, run 6), P3 (120 -> 140..259, run 2),
+     P4 (256 -> 260..515, run 6), P5 (256 -> 516..771, run 6), P6 (252 -> 772..1023, run 6).
+     Free bytes = 0.
+t=3: P1 finished at t=3 freeing 0..119 (120B). P7 (220B) arrives at t=3: free=120 < 220,
+     so compaction is NOT triggered and P7 enters memoryWaitQueue.
+When P3 finishes and frees 140..259 (120B), total free becomes 120 + 120 = 240 >= 220,
+split across 0..119 and 140..259 around P2 (20B). Step 1b scan_memory_wait_queue triggers
+compaction (sliding P2 120..139 -> 0..19), admits waiting P7 at 20..239 BEFORE new arrival P8 (20B)
+arriving in that exact same second (which then takes the remaining 240..259).
